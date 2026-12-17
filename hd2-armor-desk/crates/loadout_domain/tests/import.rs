@@ -11,6 +11,36 @@ use loadout_domain::{
     Catalog, Classification, Item, ItemType, TypeResolution,
 };
 
+#[test]
+fn v2_import_keeps_metadata_and_respects_local_passives() {
+    let mut armor = Item::new(ItemType::Armor, 0x6C1E_0EEC, Classification::UserVerified);
+    armor.metadata.passive_tags = vec!["Personal Shield".into()];
+    armor.metadata.passive_description = Some("个人护盾".into());
+    armor.metadata.weight_class = Some(loadout_domain::WeightClass::Medium);
+    armor.metadata.warbond = Some("Desert Legionnaires".into());
+    armor.aliases.push("PS-01 Interplanetary Soldier".into());
+    armor.favorite = true;
+    let json = Catalog::from_items(vec![armor.clone()])
+        .unwrap()
+        .to_document_json("2026-12-17")
+        .unwrap();
+    let preview = import_v2_json(json.as_bytes(), "catalog.v2.json").unwrap();
+    let merge = |catalog: &Catalog| {
+        let delta = resolve_import(&preview, &BTreeMap::new(), catalog);
+        apply_catalog_delta(catalog, &delta)
+    };
+    let imported = merge(&Catalog::default());
+    assert_eq!(imported.get(&armor.item_key), Some(&armor));
+    let mut local = Item::new(ItemType::Armor, armor.id_u32, Classification::UserVerified);
+    local.display_name = "自定义".into();
+    local.metadata.passive_tags = vec!["自定义被动".into()];
+    let updated = merge(&Catalog::from_items(vec![local.clone()]).unwrap());
+    local.metadata.weight_class = armor.metadata.weight_class;
+    local.metadata.warbond = armor.metadata.warbond;
+    assert_eq!(updated.get(&local.item_key), Some(&local));
+    assert_eq!(merge(&updated).items(), updated.items());
+}
+
 fn examples_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")

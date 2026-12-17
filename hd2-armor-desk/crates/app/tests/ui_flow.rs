@@ -1016,14 +1016,11 @@ fn first_run_seeds_the_bundled_v2_catalog(cx: &mut TestAppContext) {
             state.workspace.catalog_path(),
         )
     });
-    assert_eq!(items, 93, "应完整加载由 schema 1 转换的内置目录");
-    assert_eq!(armors, 68, "内置目录应包含已观察到的身体护甲");
+    assert_eq!(items, 157, "应完整加载内置目录");
+    assert_eq!(armors, 132, "内置目录应包含全部身体护甲");
+    assert_eq!(verified_armors, 132, "内置身体护甲应可直接选择");
     assert_eq!(
-        verified_armors, 68,
-        "本人手工采集的身体护甲应直接标记为已确认"
-    );
-    assert_eq!(
-        enriched_armors, 67,
+        enriched_armors, 132,
         "每件有名称的已识别身体护甲都应附带被动名称和效果"
     );
     assert_eq!(
@@ -1046,7 +1043,81 @@ fn first_run_seeds_the_bundled_v2_catalog(cx: &mut TestAppContext) {
     );
     assert_eq!(catalog_path, env.root().join("catalog.v2.json"));
     let persisted = std::fs::read_to_string(catalog_path).expect("首次启动应落盘内置目录");
-    assert_eq!(Catalog::from_document_json(&persisted).unwrap().len(), 93);
+    let catalog = Catalog::from_document_json(&persisted).unwrap();
+    assert_eq!(catalog.len(), 157);
+    let tags: std::collections::HashSet<_> = catalog
+        .items()
+        .iter()
+        .flat_map(|item| &item.metadata.passive_tags)
+        .collect();
+    assert_eq!(tags.len(), 34);
+    for (id, name) in [
+        (0x6C1E_0EEC, "PS-01 星际士兵"),
+        (0x60B4_236E, "PS-26 死亡突击队"),
+    ] {
+        let armor = catalog.get_typed(id, ItemType::Armor).unwrap();
+        assert_eq!(armor.display_name, name);
+        assert_eq!(armor.metadata.passive_tags, ["Personal Shield"]);
+        assert!(armor.observations.is_empty());
+    }
+}
+
+#[gpui_kit::test]
+fn legacy_bundle_upgrades_once_without_losing_edits(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let workspace = Workspace::open(env.root()).unwrap();
+    let bundle = Catalog::from_document_json(include_str!("../assets/catalog.v2.json")).unwrap();
+    let mut old: Vec<_> = bundle
+        .items()
+        .iter()
+        .filter(|i| i.item_type != ItemType::Armor || !i.observations.is_empty())
+        .cloned()
+        .collect();
+    assert_eq!(old.len(), 93);
+    for item in &mut old {
+        match item.id_u32 {
+            0xDE63_1A28 => {
+                item.display_name = "O-2 重装操作者".into();
+                item.metadata = bundle.get("armor:0x2E706DB8").unwrap().metadata.clone();
+            }
+            0x2E70_6DB8 => {
+                item.display_name.clear();
+                item.metadata = Default::default();
+            }
+            0xB69D_F10D | 0xC7A5_782F => {
+                item.metadata.passive_tags = vec!["Supplementary Adrenaline".into()];
+                item.display_name = "自定义名称".into();
+                item.note = "我的备注".into();
+                item.favorite = true;
+            }
+            _ => {}
+        }
+    }
+    workspace
+        .save_catalog(&Catalog::from_items(old).unwrap())
+        .unwrap();
+    cx.update(gpui_kit::init);
+    let _first = cx.new(|_| AppState::new());
+    let upgraded = workspace.load_catalog().unwrap();
+    assert_eq!(upgraded.len(), 157);
+    for key in [
+        "armor:0xDE631A28",
+        "armor:0x2E706DB8",
+        "armor:0x6C1E0EEC",
+        "armor:0x60B4236E",
+    ] {
+        assert_eq!(upgraded.get(key), bundle.get(key));
+    }
+    for key in ["armor:0xB69DF10D", "armor:0xC7A5782F"] {
+        let item = upgraded.get(key).unwrap();
+        assert_eq!(item.metadata.passive_tags, ["Supplemental Adrenaline"]);
+        assert_eq!(item.display_name, "自定义名称");
+        assert_eq!(item.note, "我的备注");
+        assert!(item.favorite);
+    }
+    let before = std::fs::read(workspace.catalog_path()).unwrap();
+    let _second = cx.new(|_| AppState::new());
+    assert_eq!(before, std::fs::read(workspace.catalog_path()).unwrap());
 }
 
 #[gpui_kit::test]

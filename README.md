@@ -16,6 +16,14 @@ HELLDIVERS 2 的头部或身体槽位。界面全中文；玩家按名称选择�
 
 *示例界面：将 FS-55 身体护甲用于头部，身体保持当前装备，尚未写回。*
 
+## 2026-12-17 护甲目录更新
+
+内置身体护甲从 68 件增加到 **132 件**，覆盖 **34 种被动**，包括《沙丘》联动的 PS-01 星际士兵和 PS-26 死亡突击队（个人护盾）。修正 PH-202 与 O-2 的名称、被动对应关系，以及 SA-7、SA-8 的英文被动拼写。
+
+感谢 [@Painter1H](https://github.com/Painter1H) 在 [Issue #1](https://github.com/lona-cn/hd2-sav-editor/issues/1) 中整理并分享 130 件护甲的目录、中文说明和四处纠错，指出导入时丢失被动信息的问题。两件 PS 护甲由维护者另行补充，装备 ID 来自 [HD2SDK-AQ-Edition](https://github.com/Estecsky/HD2SDK-AQ-Edition/blob/e58f9491f2b95052faeea321923a3f3fc8d7cda7/hd2_system/armor_table/armor_runtime_targets.json)，效果参考 [Personal Shield](https://helldivers.wiki.gg/wiki/Personal_Shield)。新增条目经离线资料核对，并非逐件实机存档验证。
+
+启动时会为保留旧版内置护甲集合的工作区补入新护甲，不强制扩充独立自建目录。导入 v2 目录时会保留新条目的元数据，已有条目优先保留本地填写的内容。
+
 ## 支持的存档布局
 
 Rust 应用与 Python 参考检查器均精确识别以下两组正文头部与长度；未知组合仍只读：

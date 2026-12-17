@@ -89,6 +89,33 @@ pub struct Metadata {
     pub image_path: Option<String>,
 }
 
+impl Metadata {
+    /// Preserve local values and never pair a custom passive with another effect.
+    pub fn fill_missing(&mut self, source: &Self) {
+        self.weight_class = self.weight_class.or(source.weight_class);
+        if self.warbond.is_none() {
+            self.warbond.clone_from(&source.warbond);
+        }
+        if self.image_path.is_none() {
+            self.image_path.clone_from(&source.image_path);
+        }
+        if self.passive_tags.is_empty() {
+            self.passive_tags.clone_from(&source.passive_tags);
+        }
+        if self.passive_tags == source.passive_tags
+            && self
+                .passive_description
+                .as_deref()
+                .unwrap_or_default()
+                .trim()
+                .is_empty()
+        {
+            self.passive_description
+                .clone_from(&source.passive_description);
+        }
+    }
+}
+
 /// Armor weight class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -325,38 +352,6 @@ impl Catalog {
         self.by_key.insert(key, index);
         self.by_id.entry(id).or_default().push(index);
         self.items.push(item);
-    }
-
-    /// Fill absent passive metadata from a trusted catalog without replacing
-    /// values the user already supplied.
-    pub fn fill_missing_passive_metadata(&mut self, item_key: &str, source: &Metadata) -> bool {
-        let Some(index) = self.by_key.get(item_key).copied() else {
-            return false;
-        };
-        let target = &mut self.items[index].metadata;
-        let mut changed = false;
-        if target.passive_tags.is_empty() && !source.passive_tags.is_empty() {
-            target.passive_tags.clone_from(&source.passive_tags);
-            changed = true;
-        }
-        let target_description_missing = target
-            .passive_description
-            .as_deref()
-            .map(str::trim)
-            .unwrap_or_default()
-            .is_empty();
-        let source_description = source
-            .passive_description
-            .as_deref()
-            .map(str::trim)
-            .filter(|description| !description.is_empty());
-        if target_description_missing {
-            if let Some(description) = source_description {
-                target.passive_description = Some(description.to_string());
-                changed = true;
-            }
-        }
-        changed
     }
 
     /// Merge an observation into an existing item, deduplicating by offset+slot.

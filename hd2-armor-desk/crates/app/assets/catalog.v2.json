@@ -1,14 +1,16 @@
 {
   "schema_version": 2,
   "game": "helldivers2",
-  "updated_at": "2026-09-19T06:26:00.272+00:00",
+  "updated_at": "2026-12-17T14:21:34Z",
   "items": [
     {
       "item_key": "armor:0x01C2A674",
       "id_u32": 29533812,
       "item_type": "armor",
       "display_name": "AD-26 血刃科技",
-      "aliases": [],
+      "aliases": [
+        "AD-26 Bleeding Edge"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -34,7 +36,9 @@
       "id_u32": 98922213,
       "item_type": "armor",
       "display_name": "SR-24 街头侦察兵",
-      "aliases": [],
+      "aliases": [
+        "SR-24 Street Scout"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -56,11 +60,31 @@
       ]
     },
     {
+      "item_key": "armor:0x076D9AAD",
+      "id_u32": 124623533,
+      "item_type": "armor",
+      "display_name": "FS-05 神射手（变体 1）",
+      "aliases": [
+        "FS-05 Marksman"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x09B08EC4",
       "id_u32": 162565828,
       "item_type": "armor",
       "display_name": "BP-32 杰克军靴",
-      "aliases": [],
+      "aliases": [
+        "BP-32 Jackboot"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -86,7 +110,9 @@
       "id_u32": 169394743,
       "item_type": "armor",
       "display_name": "AD-49 阿波罗神",
-      "aliases": [],
+      "aliases": [
+        "AD-49 Apollonian"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -112,7 +138,9 @@
       "id_u32": 182347545,
       "item_type": "armor",
       "display_name": "DS-191 天蝎",
-      "aliases": [],
+      "aliases": [
+        "DS-191 Scorpion"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -134,11 +162,31 @@
       ]
     },
     {
+      "item_key": "armor:0x0B2045C7",
+      "id_u32": 186664391,
+      "item_type": "armor",
+      "display_name": "SS-500 苍白检察官",
+      "aliases": [
+        "SS-500 Pale Prosecutor"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Stationary Shroud"
+        ],
+        "passive_description": "提供近似植被的隐蔽效果，穿戴者保持静止并处于蹲姿或卧姿时缩小敌方侦测范围；瞄准时武器晃动减少 35%；移动噪音降低 15%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x0B5CD386",
       "id_u32": 190632838,
       "item_type": "armor",
       "display_name": "CW-36 冬日战兵",
-      "aliases": [],
+      "aliases": [
+        "CW-36 Winter Warrior"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -181,11 +229,67 @@
       ]
     },
     {
+      "item_key": "armor:0x100A5DCD",
+      "id_u32": 269114829,
+      "item_type": "armor",
+      "display_name": "AF-91 实地化学家",
+      "aliases": [
+        "AF-91 Field Chemist"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Advanced Filtration"
+        ],
+        "passive_description": "毒气伤害与毒气效果抗性提高 80%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x1369B95B",
+      "id_u32": 325695835,
+      "item_type": "armor",
+      "display_name": "B-01 战术（无被动变体 5）",
+      "aliases": [
+        "B-01 Tactical"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x14209E3A",
+      "id_u32": 337681978,
+      "item_type": "armor",
+      "display_name": "SC-37 军团士兵",
+      "aliases": [
+        "SC-37 Legionnaire"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Servo-Assisted"
+        ],
+        "passive_description": "投掷距离提高 30%；肢体生命值提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x16E1B9D3",
       "id_u32": 383891923,
       "item_type": "armor",
       "display_name": "A-9 地狱伞兵",
-      "aliases": [],
+      "aliases": [
+        "A-9 Helljumper"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -211,7 +315,9 @@
       "id_u32": 384743520,
       "item_type": "armor",
       "display_name": "GS-17 边境统帅",
-      "aliases": [],
+      "aliases": [
+        "GS-17 Frontier Marshal"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -254,11 +360,31 @@
       ]
     },
     {
+      "item_key": "armor:0x1B8329AB",
+      "id_u32": 461580715,
+      "item_type": "armor",
+      "display_name": "KDM-73 龙骑兵",
+      "aliases": [
+        "KDM-73 Dragoon"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Kinetic Displacement Mitigation"
+        ],
+        "passive_description": "火焰伤害抗性提高 50%；有 50% 概率避免严重肢体受伤；冲击与碰撞伤害降低 30%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x1C089A28",
       "id_u32": 470325800,
       "item_type": "armor",
       "display_name": "TR-40 金鹰",
-      "aliases": [],
+      "aliases": [
+        "TR-40 Gold Eagle"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -284,7 +410,9 @@
       "id_u32": 476841466,
       "item_type": "armor",
       "display_name": "CM-09 碎骨杀手",
-      "aliases": [],
+      "aliases": [
+        "CM-09 Bonesnapper"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -306,11 +434,31 @@
       ]
     },
     {
+      "item_key": "armor:0x1D0E3431",
+      "id_u32": 487470129,
+      "item_type": "armor",
+      "display_name": "B-01 战术（无被动变体 2）",
+      "aliases": [
+        "B-01 Tactical"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x1D20D6EE",
       "id_u32": 488691438,
       "item_type": "armor",
       "display_name": "B-08 轻装枪手",
-      "aliases": [],
+      "aliases": [
+        "B-08 Light Gunner"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -336,7 +484,9 @@
       "id_u32": 492895376,
       "item_type": "armor",
       "display_name": "SC-30 开路侦察兵",
-      "aliases": [],
+      "aliases": [
+        "SC-30 Trailblazer Scout"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -358,11 +508,67 @@
       ]
     },
     {
+      "item_key": "armor:0x1E28F118",
+      "id_u32": 505999640,
+      "item_type": "armor",
+      "display_name": "KDM-763 领跑者",
+      "aliases": [
+        "KDM-763 Pacesetter"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Kinetic Displacement Mitigation"
+        ],
+        "passive_description": "火焰伤害抗性提高 50%；有 50% 概率避免严重肢体受伤；冲击与碰撞伤害降低 30%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x1F9BFA78",
+      "id_u32": 530315896,
+      "item_type": "armor",
+      "display_name": "FS-37 破坏者",
+      "aliases": [
+        "FS-37 Ravager"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x20A85CC1",
+      "id_u32": 547904705,
+      "item_type": "armor",
+      "display_name": "FS-38 根除者",
+      "aliases": [
+        "FS-38 Eradicator"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x223A3B4B",
       "id_u32": 574241611,
       "item_type": "armor",
       "display_name": "I-44 火蜥",
-      "aliases": [],
+      "aliases": [
+        "I-44 Salamander"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -384,11 +590,49 @@
       ]
     },
     {
+      "item_key": "armor:0x23D0E15C",
+      "id_u32": 600891740,
+      "item_type": "armor",
+      "display_name": "PH-56 捷豹",
+      "aliases": [
+        "PH-56 Jaguar"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Peak Physique"
+        ],
+        "passive_description": "近战伤害提高 40%；改善武器操控，降低武器转向拖滞。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x242702A5",
+      "id_u32": 606536357,
+      "item_type": "armor",
+      "display_name": "CPH-26 司令官",
+      "aliases": [
+        "CPH-26 COMMANDANT"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Concussive Padding, Hazmat"
+        ],
+        "passive_description": "爆炸伤害抗性提高 50%；毒气伤害与毒气效果抗性提高 25%；副武器后坐力降低 30%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x24E3D6BA",
       "id_u32": 618911418,
       "item_type": "armor",
       "display_name": "EX-03 原型3",
-      "aliases": [],
+      "aliases": [
+        "EX-03 Prototype 3"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -408,6 +652,42 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0x250FD6C1",
+      "id_u32": 621795009,
+      "item_type": "armor",
+      "display_name": "B-01 战术（无被动变体 1）",
+      "aliases": [
+        "B-01 Tactical"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x2521D401",
+      "id_u32": 622973953,
+      "item_type": "armor",
+      "display_name": "UF-84 疑虑克星",
+      "aliases": [
+        "UF-84 Doubt Killer"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Unflinching"
+        ],
+        "passive_description": "降低中弹时的硬直；提高护甲值；地图标记每 2 秒产生一次雷达扫描。"
+      },
+      "observations": []
     },
     {
       "item_key": "helmet:0x261C4A52",
@@ -435,7 +715,9 @@
       "id_u32": 650064382,
       "item_type": "armor",
       "display_name": "CE-74 破裂者",
-      "aliases": [],
+      "aliases": [
+        "CE-74 Breaker"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -461,7 +743,9 @@
       "id_u32": 651522724,
       "item_type": "armor",
       "display_name": "FS-23 战斗大师",
-      "aliases": [],
+      "aliases": [
+        "FS-23 Battle Master"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -508,7 +792,9 @@
       "id_u32": 756930608,
       "item_type": "armor",
       "display_name": "I-09 热力追踪",
-      "aliases": [],
+      "aliases": [
+        "I-09 Heatseeker"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -554,11 +840,18 @@
       "item_key": "armor:0x2E706DB8",
       "id_u32": 779120056,
       "item_type": "armor",
-      "display_name": "",
-      "aliases": [],
+      "display_name": "O-2 重装操作者",
+      "aliases": [
+        "O-2 Heavy Operator"
+      ],
       "classification": "user_verified",
       "favorite": false,
-      "metadata": {},
+      "metadata": {
+        "passive_tags": [
+          "Oxygenator"
+        ],
+        "passive_description": "提高步行与奔跑速度；提高滑铲速度并延长滑铲时间。"
+      },
       "observations": [
         {
           "observed_offset": 297,
@@ -576,7 +869,9 @@
       "id_u32": 820333399,
       "item_type": "armor",
       "display_name": "RE-2310 荣誉卫队",
-      "aliases": [],
+      "aliases": [
+        "RE-2310 Honorary Guard"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -661,6 +956,24 @@
       ]
     },
     {
+      "item_key": "armor:0x3412F5E4",
+      "id_u32": 873657828,
+      "item_type": "armor",
+      "display_name": "BFM-77 改良者",
+      "aliases": [
+        "BFM-77 REFORMER"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Blunt-Force Mitigation"
+        ],
+        "passive_description": "更不容易被击倒；冲击与碰撞伤害降低 30%；提高护甲值。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "unknown:0x372EBAC6",
       "id_u32": 925809350,
       "item_type": "unknown",
@@ -686,7 +999,9 @@
       "id_u32": 950673533,
       "item_type": "armor",
       "display_name": "CM-14 医师",
-      "aliases": [],
+      "aliases": [
+        "CM-14 Physician"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -733,7 +1048,9 @@
       "id_u32": 1010744048,
       "item_type": "armor",
       "display_name": "SA-32 精力充沛",
-      "aliases": [],
+      "aliases": [
+        "SA-32 Dynamo"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -759,7 +1076,9 @@
       "id_u32": 1058794522,
       "item_type": "armor",
       "display_name": "DP-00 战术",
-      "aliases": [],
+      "aliases": [
+        "DP-00 Tactical"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -781,11 +1100,31 @@
       ]
     },
     {
+      "item_key": "armor:0x407AB98A",
+      "id_u32": 1081784714,
+      "item_type": "armor",
+      "display_name": "GS-11 民主代理人",
+      "aliases": [
+        "GS-11 Democracy's Deputy"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Gunslinger"
+        ],
+        "passive_description": "副武器换弹速度提高 40%；拔出与收起速度提高 50%；副武器后坐力降低 70%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x40C6635C",
       "id_u32": 1086743388,
       "item_type": "armor",
       "display_name": "BP-20 思想矫正官",
-      "aliases": [],
+      "aliases": [
+        "BP-20 Correct Officer"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -811,7 +1150,9 @@
       "id_u32": 1247043334,
       "item_type": "armor",
       "display_name": "DS-42 联邦之刃",
-      "aliases": [],
+      "aliases": [
+        "DS-42 Federation's Blade"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -854,11 +1195,31 @@
       ]
     },
     {
+      "item_key": "armor:0x4DD749C6",
+      "id_u32": 1305954758,
+      "item_type": "armor",
+      "display_name": "RS-100 制裁者",
+      "aliases": [
+        "RS-100 SANCTIONER"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Reduced Signature"
+        ],
+        "passive_description": "移动噪声降低 50%；敌人侦测穿戴者的距离降低 40%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x4F7FB2BD",
       "id_u32": 1333768893,
       "item_type": "armor",
       "display_name": "B-01 战术2",
-      "aliases": [],
+      "aliases": [
+        "B-01 Tactical"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -880,6 +1241,24 @@
       ]
     },
     {
+      "item_key": "armor:0x5096BCE9",
+      "id_u32": 1352056041,
+      "item_type": "armor",
+      "display_name": "SR-64 煤渣砖",
+      "aliases": [
+        "SR-64 Cinderblock"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Siege-Ready"
+        ],
+        "passive_description": "主武器换弹速度提高 30%；所有武器弹药容量提高 20%（不影响武器背包）。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "unknown:0x51E62268",
       "id_u32": 1374036584,
       "item_type": "unknown",
@@ -899,6 +1278,24 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0x537E8E45",
+      "id_u32": 1400802885,
+      "item_type": "armor",
+      "display_name": "FS-61 无畏",
+      "aliases": [
+        "FS-61 Dreadnought"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Servo-Assisted"
+        ],
+        "passive_description": "投掷距离提高 30%；肢体生命值提高 50%。"
+      },
+      "observations": []
     },
     {
       "item_key": "cape:0x53B64BF8",
@@ -947,7 +1344,9 @@
       "id_u32": 1442671003,
       "item_type": "armor",
       "display_name": "AC-2 服从指挥",
-      "aliases": [],
+      "aliases": [
+        "AC-2 Obedient"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -973,7 +1372,9 @@
       "id_u32": 1449312627,
       "item_type": "armor",
       "display_name": "I-102 龙行者",
-      "aliases": [],
+      "aliases": [
+        "I-102 Draconaught"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -995,11 +1396,31 @@
       ]
     },
     {
+      "item_key": "armor:0x58DBDACD",
+      "id_u32": 1490803405,
+      "item_type": "armor",
+      "display_name": "FS-05 神射手（变体 2）",
+      "aliases": [
+        "FS-05 Marksman"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x5A17D6D6",
       "id_u32": 1511511766,
       "item_type": "armor",
       "display_name": "CE-07 拆除专家",
-      "aliases": [],
+      "aliases": [
+        "CE-07 Demolition Specialist"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1025,7 +1446,9 @@
       "id_u32": 1538571184,
       "item_type": "armor",
       "display_name": "SC-34 深入敌阵",
-      "aliases": [],
+      "aliases": [
+        "SC-34 Infiltrator"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1051,7 +1474,9 @@
       "id_u32": 1556124245,
       "item_type": "armor",
       "display_name": "AF-50 毒瘴游骑兵",
-      "aliases": [],
+      "aliases": [
+        "AF-50 Noxious Ranger"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1077,7 +1502,9 @@
       "id_u32": 1561165826,
       "item_type": "armor",
       "display_name": "TG-8 神枪手",
-      "aliases": [],
+      "aliases": [
+        "TG-8 Sharpshooter"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1099,11 +1526,51 @@
       ]
     },
     {
+      "item_key": "armor:0x5F075DC5",
+      "id_u32": 1594318277,
+      "item_type": "armor",
+      "display_name": "CPG-48 工兵",
+      "aliases": [
+        "CPG-48 SAPPER"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Concussive Padding, Grenadier"
+        ],
+        "passive_description": "爆炸伤害抗性提高 50%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x60B4236E",
+      "id_u32": 1622418286,
+      "item_type": "armor",
+      "display_name": "PS-26 死亡突击队",
+      "aliases": [
+        "PS-26 Death Commando"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "weight_class": "light",
+        "passive_tags": [
+          "Personal Shield"
+        ],
+        "passive_description": "提供具有 350 点耐久值和 50% 爆炸伤害抗性的个人护盾。护盾破碎时获得 0.5 秒无敌时间，破碎后不会恢复。护盾被 CE-96 激光枪击中时可能引发致命爆炸。",
+        "warbond": "Desert Legionnaires"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x61B31723",
       "id_u32": 1639126819,
       "item_type": "armor",
       "display_name": "B-01 战术（身体护甲）",
-      "aliases": [],
+      "aliases": [
+        "B-01 Tactical"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1129,7 +1596,9 @@
       "id_u32": 1666296234,
       "item_type": "armor",
       "display_name": "B-01 战术3",
-      "aliases": [],
+      "aliases": [
+        "B-01 Tactical"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1151,11 +1620,31 @@
       ]
     },
     {
+      "item_key": "armor:0x674671A0",
+      "id_u32": 1732669856,
+      "item_type": "armor",
+      "display_name": "CE-64 掷弹兵",
+      "aliases": [
+        "CE-64 Grenadier"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x69BC2D4A",
       "id_u32": 1773940042,
       "item_type": "armor",
       "display_name": "CW-22 科迪亚克",
-      "aliases": [],
+      "aliases": [
+        "CW-22 Kodiak"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1177,11 +1666,33 @@
       ]
     },
     {
+      "item_key": "armor:0x6C1E0EEC",
+      "id_u32": 1813909228,
+      "item_type": "armor",
+      "display_name": "PS-01 星际士兵",
+      "aliases": [
+        "PS-01 Interplanetary Soldier"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "weight_class": "medium",
+        "passive_tags": [
+          "Personal Shield"
+        ],
+        "passive_description": "提供具有 350 点耐久值和 50% 爆炸伤害抗性的个人护盾。护盾破碎时获得 0.5 秒无敌时间，破碎后不会恢复。护盾被 CE-96 激光枪击中时可能引发致命爆炸。",
+        "warbond": "Desert Legionnaires"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x6D30F386",
       "id_u32": 1831924614,
       "item_type": "armor",
       "display_name": "B-01 战术4",
-      "aliases": [],
+      "aliases": [
+        "B-01 Tactical"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1222,6 +1733,24 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0x708451E9",
+      "id_u32": 1887719913,
+      "item_type": "armor",
+      "display_name": "B-01 战术（无被动变体 3）",
+      "aliases": [
+        "B-01 Tactical"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
     },
     {
       "item_key": "unknown:0x7168A1D2",
@@ -1291,7 +1820,9 @@
       "id_u32": 1924428455,
       "item_type": "armor",
       "display_name": "PH-9 掠食者",
-      "aliases": [],
+      "aliases": [
+        "PH-9 Predator"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1313,11 +1844,103 @@
       ]
     },
     {
+      "item_key": "armor:0x7346EDC6",
+      "id_u32": 1934028230,
+      "item_type": "armor",
+      "display_name": "TR-62 骑士",
+      "aliases": [
+        "TR-62 Knight"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Servo-Assisted"
+        ],
+        "passive_description": "投掷距离提高 30%；肢体生命值提高 50%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x756159E4",
+      "id_u32": 1969314276,
+      "item_type": "armor",
+      "display_name": "SC-30 开路侦察兵（变体）",
+      "aliases": [
+        "SC-30 Trailblazer Scout"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Scout"
+        ],
+        "passive_description": "地图标记每 2 秒产生一次雷达扫描；敌人侦测穿戴者的距离降低 30%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x77947ADD",
+      "id_u32": 2006219485,
+      "item_type": "armor",
+      "display_name": "FS-11 行刑者",
+      "aliases": [
+        "FS-11 Executioner"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x7A07031F",
+      "id_u32": 2047279903,
+      "item_type": "armor",
+      "display_name": "CM-10 临床医师",
+      "aliases": [
+        "CM-10 Clinician"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Med-Kit"
+        ],
+        "passive_description": "针剂初始数量与携带上限 +2；针剂效果延长 2 秒。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x7D96D0C6",
+      "id_u32": 2107035846,
+      "item_type": "armor",
+      "display_name": "CM-09 碎骨杀手（无被动变体）",
+      "aliases": [
+        "CM-09 Bonesnapper"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x7EDF6505",
       "id_u32": 2128569605,
       "item_type": "armor",
       "display_name": "CE-27 裂地者",
-      "aliases": [],
+      "aliases": [
+        "CE-27 Ground Breaker"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1337,6 +1960,132 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0x803276CE",
+      "id_u32": 2150790862,
+      "item_type": "armor",
+      "display_name": "B-24 执行者",
+      "aliases": [
+        "B-24 Enforcer"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x8A957897",
+      "id_u32": 2325051543,
+      "item_type": "armor",
+      "display_name": "TR-7 形象大使",
+      "aliases": [
+        "TR-7 Ambassador of the Brand"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Extra Padding"
+        ],
+        "passive_description": "提高护甲值。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x8B9ED77D",
+      "id_u32": 2342442877,
+      "item_type": "armor",
+      "display_name": "B-24 执行者（医疗包变体）",
+      "aliases": [
+        "B-24 Enforcer"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Med-Kit"
+        ],
+        "passive_description": "针剂初始数量与携带上限 +2；针剂效果延长 2 秒。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x8BD85DD2",
+      "id_u32": 2346212818,
+      "item_type": "armor",
+      "display_name": "FS-34 灭绝者",
+      "aliases": [
+        "FS-34 Exterminator"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x8C6AE37C",
+      "id_u32": 2355815292,
+      "item_type": "armor",
+      "display_name": "BFM-16 坦克手",
+      "aliases": [
+        "BFM-16 TANKER"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Blunt-Force Mitigation"
+        ],
+        "passive_description": "更不容易被击倒；冲击与碰撞伤害降低 30%；提高护甲值。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x8C83C789",
+      "id_u32": 2357446537,
+      "item_type": "armor",
+      "display_name": "I-92 消防队",
+      "aliases": [
+        "I-92 Fire Fighter"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Inflammable"
+        ],
+        "passive_description": "火焰伤害抗性提高 75%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x940716D6",
+      "id_u32": 2483492566,
+      "item_type": "armor",
+      "display_name": "TR-9 民主骑兵",
+      "aliases": [
+        "TR-9 Cavalier of Democracy"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Democracy Protects"
+        ],
+        "passive_description": "受到致命伤害时有 50% 概率存活；胸部出血时免受全部流血伤害。"
+      },
+      "observations": []
     },
     {
       "item_key": "unknown:0x94AEBD36",
@@ -1360,11 +2109,103 @@
       ]
     },
     {
+      "item_key": "armor:0x95903ADF",
+      "id_u32": 2509257439,
+      "item_type": "armor",
+      "display_name": "CM-17 屠夫",
+      "aliases": [
+        "CM-17 Butcher"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Med-Kit"
+        ],
+        "passive_description": "针剂初始数量与携带上限 +2；针剂效果延长 2 秒。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x97CF0A8A",
+      "id_u32": 2546928266,
+      "item_type": "armor",
+      "display_name": "CE-81 巨人",
+      "aliases": [
+        "CE-81 Juggernaut"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x983C1AC3",
+      "id_u32": 2554075843,
+      "item_type": "armor",
+      "display_name": "SS-33 拟态元帅",
+      "aliases": [
+        "SS-33 Mimetic Marshal"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Stationary Shroud"
+        ],
+        "passive_description": "提供近似植被的隐蔽效果，穿戴者保持静止并处于蹲姿或卧姿时缩小敌方侦测范围；瞄准时武器晃动减少 35%；移动噪音降低 15%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x98E86082",
+      "id_u32": 2565365890,
+      "item_type": "armor",
+      "display_name": "RS-6 歼魔者",
+      "aliases": [
+        "RS-6 Fiend Destroyer"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Rock Solid"
+        ],
+        "passive_description": "近战伤害提高 40%；更不容易被击倒。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0x9C0BBE91",
+      "id_u32": 2618015377,
+      "item_type": "armor",
+      "display_name": "CPR-80 壁垒",
+      "aliases": [
+        "CPR-80 Bulwark"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Concussive Padding, Reinforced"
+        ],
+        "passive_description": "爆炸伤害抗性提高 50%；提高护甲值。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0x9F73133E",
       "id_u32": 2675118910,
       "item_type": "armor",
       "display_name": "TR-117 阿尔法指挥官",
-      "aliases": [],
+      "aliases": [
+        "TR-117 Alpha Commander"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1390,7 +2231,9 @@
       "id_u32": 2678678672,
       "item_type": "armor",
       "display_name": "IE-12 义士",
-      "aliases": [],
+      "aliases": [
+        "IE-12 Righteous"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1412,11 +2255,31 @@
       ]
     },
     {
+      "item_key": "armor:0xA2441063",
+      "id_u32": 2722369635,
+      "item_type": "armor",
+      "display_name": "SS-15 焦点",
+      "aliases": [
+        "SS-15 Focal Point"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Stationary Shroud"
+        ],
+        "passive_description": "提供近似植被的隐蔽效果，穿戴者保持静止并处于蹲姿或卧姿时缩小敌方侦测范围；瞄准时武器晃动减少 35%；移动噪音降低 15%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xA45385CD",
       "id_u32": 2756937165,
       "item_type": "armor",
       "display_name": "TG-122 爆破兵",
-      "aliases": [],
+      "aliases": [
+        "TG-122 Demo-Trooper"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1459,11 +2322,31 @@
       ]
     },
     {
+      "item_key": "armor:0xA9A71FE7",
+      "id_u32": 2846302183,
+      "item_type": "armor",
+      "display_name": "DP-8 山峦鳞甲",
+      "aliases": [
+        "DP-8 Mountain-Scaled"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Siege-Ready"
+        ],
+        "passive_description": "主武器换弹速度提高 30%；所有武器弹药容量提高 20%（不影响武器背包）。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xAA32B384",
       "id_u32": 2855449476,
       "item_type": "armor",
       "display_name": "EX-16 原型16",
-      "aliases": [],
+      "aliases": [
+        "EX-16 Prototype 16"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1542,11 +2425,49 @@
       ]
     },
     {
+      "item_key": "armor:0xAC0ADECD",
+      "id_u32": 2886393549,
+      "item_type": "armor",
+      "display_name": "B-24 执行者（变体）",
+      "aliases": [
+        "B-24 Enforcer"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Fortified"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；爆炸伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xAC4235B3",
+      "id_u32": 2890020275,
+      "item_type": "armor",
+      "display_name": "AC-1 恪尽职守",
+      "aliases": [
+        "AC-1 Dutiful"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Acclimated"
+        ],
+        "passive_description": "火焰、毒气、酸液与电击伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xAE5978B1",
       "id_u32": 2925099185,
       "item_type": "armor",
       "display_name": "KDM-500 先驱骑兵",
-      "aliases": [],
+      "aliases": [
+        "KDM-500 OUTRIDER"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1568,11 +2489,31 @@
       ]
     },
     {
+      "item_key": "armor:0xAED67D10",
+      "id_u32": 2933292304,
+      "item_type": "armor",
+      "display_name": "RS-89 暗影典范",
+      "aliases": [
+        "RS-89 SHADOW PARAGON"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Reduced Signature"
+        ],
+        "passive_description": "移动噪声降低 50%；敌人侦测穿戴者的距离降低 40%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xB028B970",
       "id_u32": 2955458928,
       "item_type": "armor",
       "display_name": "IE-3 烈士",
-      "aliases": [],
+      "aliases": [
+        "IE-3 Martyr"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1594,11 +2535,31 @@
       ]
     },
     {
+      "item_key": "armor:0xB08E0939",
+      "id_u32": 2962098489,
+      "item_type": "armor",
+      "display_name": "B-16 百战老兵",
+      "aliases": [
+        "B-16 Battle-Scarred Veteran"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xB3550D20",
       "id_u32": 3008695584,
       "item_type": "armor",
       "display_name": "UF-50 猎犬",
-      "aliases": [],
+      "aliases": [
+        "UF-50 Bloodhound"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1620,11 +2581,31 @@
       ]
     },
     {
+      "item_key": "armor:0xB3DEB5D9",
+      "id_u32": 3017717209,
+      "item_type": "armor",
+      "display_name": "CW-9 白狼",
+      "aliases": [
+        "CW-9 White Wolf"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Extra Padding"
+        ],
+        "passive_description": "提高护甲值。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xB482B460",
       "id_u32": 3028464736,
       "item_type": "armor",
       "display_name": "GS-66 立法者",
-      "aliases": [],
+      "aliases": [
+        "GS-66 Lawmaker"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1650,7 +2631,9 @@
       "id_u32": 3037986132,
       "item_type": "armor",
       "display_name": "DP-40 联邦英雄",
-      "aliases": [],
+      "aliases": [
+        "DP-40 Hero of the Federation"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1676,7 +2659,9 @@
       "id_u32": 3059832618,
       "item_type": "armor",
       "display_name": "UF-16 督察员",
-      "aliases": [],
+      "aliases": [
+        "UF-16 Inspector"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1702,12 +2687,14 @@
       "id_u32": 3063804173,
       "item_type": "armor",
       "display_name": "SA-8 蛮悍",
-      "aliases": [],
+      "aliases": [
+        "SA-8 Ram"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
         "passive_tags": [
-          "Supplementary Adrenaline"
+          "Supplemental Adrenaline"
         ],
         "passive_description": "受到伤害时恢复部分耐力；提高护甲值。"
       },
@@ -1728,7 +2715,9 @@
       "id_u32": 3106805633,
       "item_type": "armor",
       "display_name": "CW-4 极地游骑兵",
-      "aliases": [],
+      "aliases": [
+        "CW-4 Arctic Ranger"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1748,6 +2737,24 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0xBC5CF836",
+      "id_u32": 3160209462,
+      "item_type": "armor",
+      "display_name": "O-44 契约驾驶员",
+      "aliases": [
+        "O-44 BONDED PILOT"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Oxygenator"
+        ],
+        "passive_description": "提高步行与奔跑速度；提高滑铲速度并延长滑铲时间。"
+      },
+      "observations": []
     },
     {
       "item_key": "unknown:0xBE376EA8",
@@ -1771,11 +2778,31 @@
       ]
     },
     {
+      "item_key": "armor:0xC60C706D",
+      "id_u32": 3322703981,
+      "item_type": "armor",
+      "display_name": "DS-10 巨兽猎手",
+      "aliases": [
+        "DS-10 Big Game Hunter"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Desert Stormer"
+        ],
+        "passive_description": "火焰、毒气、酸液与电击伤害抗性提高 40%；投掷距离提高 20%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xC71DBBA4",
       "id_u32": 3340614564,
       "item_type": "armor",
       "display_name": "RE-1861 阅兵指挥官",
-      "aliases": [],
+      "aliases": [
+        "RE-1861 Parade Commander"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1801,12 +2828,14 @@
       "id_u32": 3349510191,
       "item_type": "armor",
       "display_name": "SA-7 冲锋者",
-      "aliases": [],
+      "aliases": [
+        "SA-7 Headfirst"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
         "passive_tags": [
-          "Supplementary Adrenaline"
+          "Supplemental Adrenaline"
         ],
         "passive_description": "受到伤害时恢复部分耐力；提高护甲值。"
       },
@@ -1827,7 +2856,9 @@
       "id_u32": 3386027321,
       "item_type": "armor",
       "display_name": "SA-04 技术兵",
-      "aliases": [],
+      "aliases": [
+        "SA-04 Combat Technician"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1849,11 +2880,31 @@
       ]
     },
     {
+      "item_key": "armor:0xCA092176",
+      "id_u32": 3389596022,
+      "item_type": "armor",
+      "display_name": "RS-67 空密码",
+      "aliases": [
+        "RS-67 Null Cipher"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Reduced Signature"
+        ],
+        "passive_description": "移动噪声降低 50%；敌人侦测穿戴者的距离降低 40%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xCB7E9736",
       "id_u32": 3414071094,
       "item_type": "armor",
       "display_name": "B-22 模范公民",
-      "aliases": [],
+      "aliases": [
+        "B-22 Model Citizen"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1879,7 +2930,9 @@
       "id_u32": 3536156897,
       "item_type": "armor",
       "display_name": "B-27 强化突击兵",
-      "aliases": [],
+      "aliases": [
+        "B-27 Fortified Commando"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1905,7 +2958,9 @@
       "id_u32": 3544585106,
       "item_type": "armor",
       "display_name": "FS-55 蹂躏者（身体护甲）",
-      "aliases": [],
+      "aliases": [
+        "FS-55 Devastator"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1936,11 +2991,49 @@
       ]
     },
     {
+      "item_key": "armor:0xD52BB413",
+      "id_u32": 3576411155,
+      "item_type": "armor",
+      "display_name": "CM-21 战壕护理员",
+      "aliases": [
+        "CM-21 Trench Paramedic"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Med-Kit"
+        ],
+        "passive_description": "针剂初始数量与携带上限 +2；针剂效果延长 2 秒。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xD59566D5",
+      "id_u32": 3583338197,
+      "item_type": "armor",
+      "display_name": "B-01 战术（无被动变体 4）",
+      "aliases": [
+        "B-01 Tactical"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Standard Issue"
+        ],
+        "passive_description": "无额外加成。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xD63FFDD3",
       "id_u32": 3594517971,
       "item_type": "armor",
       "display_name": "SR-18 路障",
-      "aliases": [],
+      "aliases": [
+        "SR-18 Roadblock"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1966,7 +3059,9 @@
       "id_u32": 3618831709,
       "item_type": "armor",
       "display_name": "EX-00 原型X",
-      "aliases": [],
+      "aliases": [
+        "EX-00 Prototype X"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -1992,7 +3087,9 @@
       "id_u32": 3631847226,
       "item_type": "armor",
       "display_name": "A-35 侦察者",
-      "aliases": [],
+      "aliases": [
+        "A-35 Recon"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2018,7 +3115,9 @@
       "id_u32": 3672418116,
       "item_type": "armor",
       "display_name": "SA-25 钢铁士兵",
-      "aliases": [],
+      "aliases": [
+        "SA-25 Steel Trooper"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2065,7 +3164,9 @@
       "id_u32": 3686931097,
       "item_type": "armor",
       "display_name": "RS-40 掠食猛兽",
-      "aliases": [],
+      "aliases": [
+        "RS-40 Beast of Prey"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2090,15 +3191,17 @@
       "item_key": "armor:0xDE631A28",
       "id_u32": 3731036712,
       "item_type": "armor",
-      "display_name": "O-2 重装操作者",
-      "aliases": [],
+      "display_name": "PH-202 折枝",
+      "aliases": [
+        "PH-202 Twigsnapper"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
         "passive_tags": [
-          "Oxygenator"
+          "Peak Physique"
         ],
-        "passive_description": "提高步行与奔跑速度；提高滑铲速度并延长滑铲时间。"
+        "passive_description": "近战伤害提高 40%；改善武器操控，降低武器转向拖滞。"
       },
       "observations": [
         {
@@ -2113,11 +3216,49 @@
       ]
     },
     {
+      "item_key": "armor:0xDEE800A8",
+      "id_u32": 3739746472,
+      "item_type": "armor",
+      "display_name": "CE-101 游击猩猩",
+      "aliases": [
+        "CE-101 Guerilla Gorilla"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xE1D53693",
+      "id_u32": 3788846739,
+      "item_type": "armor",
+      "display_name": "IE-57 奋不顾身",
+      "aliases": [
+        "IE-57 Hell-Bent"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Integrated Explosives"
+        ],
+        "passive_description": "穿戴者死亡 1.5 秒后护甲爆炸；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xE3AAA79D",
       "id_u32": 3819612061,
       "item_type": "armor",
       "display_name": "DP-11 人民捍卫者",
-      "aliases": [],
+      "aliases": [
+        "DP-11 Champion of the People"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2164,7 +3305,9 @@
       "id_u32": 3920482375,
       "item_type": "armor",
       "display_name": "AF-02 危害大师",
-      "aliases": [],
+      "aliases": [
+        "AF-02 Haz-Master"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2190,7 +3333,9 @@
       "id_u32": 3964025007,
       "item_type": "armor",
       "display_name": "RS-20 绞杀者",
-      "aliases": [],
+      "aliases": [
+        "RS-20 Constrictor"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2216,7 +3361,9 @@
       "id_u32": 3970674111,
       "item_type": "armor",
       "display_name": "FS-05 神射手",
-      "aliases": [],
+      "aliases": [
+        "FS-05 Marksman"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2263,7 +3410,9 @@
       "id_u32": 4072133621,
       "item_type": "armor",
       "display_name": "SA-12 伺服辅助",
-      "aliases": [],
+      "aliases": [
+        "SA-12 Servo-Assisted"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2285,11 +3434,85 @@
       ]
     },
     {
+      "item_key": "armor:0xF34064AC",
+      "id_u32": 4081083564,
+      "item_type": "armor",
+      "display_name": "CE-67 泰坦",
+      "aliases": [
+        "CE-67 Titan"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xF4598295",
+      "id_u32": 4099506837,
+      "item_type": "armor",
+      "display_name": "BP-77 大陪审员",
+      "aliases": [
+        "BP-77 Grand Juror"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Ballistic Padding"
+        ],
+        "passive_description": "胸部伤害抗性提高 25%；爆炸伤害抗性提高 25%；胸部出血时免受全部流血伤害。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xF57D61CE",
+      "id_u32": 4118634958,
+      "item_type": "armor",
+      "display_name": "SC-15 无人机大师",
+      "aliases": [
+        "SC-15 Drone Master"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Engineering Kit"
+        ],
+        "passive_description": "蹲下或趴下时后坐力进一步降低 30%；投掷物初始数量与携带上限 +2。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xF6303500",
+      "id_u32": 4130354432,
+      "item_type": "armor",
+      "display_name": "AF-52 禁锢",
+      "aliases": [
+        "AF-52 Lockdown"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Advanced Filtration"
+        ],
+        "passive_description": "毒气伤害与毒气效果抗性提高 80%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xF7E6F127",
       "id_u32": 4159107367,
       "item_type": "armor",
       "display_name": "O-3 自由之魂",
-      "aliases": [],
+      "aliases": [
+        "O-3 Free Spirit"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2311,11 +3534,49 @@
       ]
     },
     {
+      "item_key": "armor:0xF8B8CF9B",
+      "id_u32": 4172861339,
+      "item_type": "armor",
+      "display_name": "BFM-220 铁甲",
+      "aliases": [
+        "BFM-220 Ironclad"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Blunt-Force Mitigation"
+        ],
+        "passive_description": "更不容易被击倒；冲击与碰撞伤害降低 30%；提高护甲值。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xF8FADB6C",
+      "id_u32": 4177189740,
+      "item_type": "armor",
+      "display_name": "AD-11 生龙活虎",
+      "aliases": [
+        "AD-11 Livewire"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Adreno-Defibrillator"
+        ],
+        "passive_description": "死亡后若身体仍完整，可获得一次短暂复苏；针剂效果延长 2 秒；电弧伤害抗性提高 50%。"
+      },
+      "observations": []
+    },
+    {
       "item_key": "armor:0xFB4B1254",
       "id_u32": 4216001108,
       "item_type": "armor",
       "display_name": "CE-35 战壕工程师",
-      "aliases": [],
+      "aliases": [
+        "CE-35 Trench Engineer"
+      ],
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
@@ -2335,6 +3596,42 @@
           "source_format": "legacy_json"
         }
       ]
+    },
+    {
+      "item_key": "armor:0xFD456DE0",
+      "id_u32": 4249185760,
+      "item_type": "armor",
+      "display_name": "DP-53 自由救星",
+      "aliases": [
+        "DP-53 Savior of the Free"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Democracy Protects"
+        ],
+        "passive_description": "受到致命伤害时有 50% 概率存活；胸部出血时免受全部流血伤害。"
+      },
+      "observations": []
+    },
+    {
+      "item_key": "armor:0xFDE8F657",
+      "id_u32": 4259903063,
+      "item_type": "armor",
+      "display_name": "RE-824 执旗手",
+      "aliases": [
+        "RE-824 Bearer of the Standard"
+      ],
+      "classification": "user_verified",
+      "favorite": false,
+      "metadata": {
+        "passive_tags": [
+          "Reinforced Epaulettes"
+        ],
+        "passive_description": "主武器换弹速度提高 30%；有 50% 概率避免严重肢体受伤；近战伤害提高 20%。"
+      },
+      "observations": []
     }
   ]
 }

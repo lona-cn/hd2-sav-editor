@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, HashSet};
 use serde::Deserialize;
 
 use crate::catalog::{
-    offset_field_name, slot_for_offset, Catalog, Classification, Item, Observation, MAX_ITEMS,
-    MAX_NAME_LEN, MAX_NOTE_LEN, OFFSET_BODY, OFFSET_CAPE, OFFSET_HEAD,
+    offset_field_name, slot_for_offset, Catalog, Classification, Item, Metadata, Observation,
+    MAX_ITEMS, MAX_NAME_LEN, MAX_NOTE_LEN, OFFSET_BODY, OFFSET_CAPE, OFFSET_HEAD,
 };
 use crate::types::{ItemType, SlotObservation, SourceFormat};
 
@@ -75,6 +75,9 @@ pub struct ProposedItem {
     pub classification: Classification,
     pub id_u32: u32,
     pub display_name: String,
+    pub metadata: Metadata,
+    pub aliases: Vec<String>,
+    pub favorite: bool,
     pub note: String,
     pub suggestion: SuggestedType,
     pub observations: Vec<Observation>,
@@ -339,6 +342,9 @@ pub fn import_v2_json(bytes: &[u8], file_name: &str) -> Result<ImportPreview, St
             classification: item.classification,
             id_u32: item.id_u32,
             display_name: item.display_name.clone(),
+            metadata: item.metadata.clone(),
+            aliases: item.aliases.clone(),
+            favorite: item.favorite,
             note: item.note.clone(),
             suggestion: SuggestedType::AlreadyKnown,
             observations: item.observations.clone(),
@@ -663,6 +669,9 @@ fn build_preview(
                 best_name
             },
             note: best_note,
+            metadata: Metadata::default(),
+            aliases: Vec::new(),
+            favorite: false,
             suggestion,
             observations,
             source_lines,
@@ -744,33 +753,31 @@ pub fn resolve_import(
         };
 
         // Preserve user-authored names and notes when the item already exists.
-        let (display_name, note, aliases, favorite, metadata) = match existing
-            .get_typed(proposal.id_u32, item_type)
-            .or_else(|| existing.by_id(proposal.id_u32).into_iter().next())
-        {
-            Some(present) => (
-                if present.display_name.trim().is_empty() {
-                    proposal.display_name.clone()
-                } else {
-                    present.display_name.clone()
-                },
-                if present.note.trim().is_empty() {
-                    proposal.note.clone()
-                } else {
-                    present.note.clone()
-                },
-                present.aliases.clone(),
-                present.favorite,
-                present.metadata.clone(),
-            ),
-            None => (
-                proposal.display_name.clone(),
-                proposal.note.clone(),
-                Vec::new(),
-                false,
-                Default::default(),
-            ),
-        };
+        let (display_name, note, aliases, favorite, metadata) =
+            match existing.get_typed(proposal.id_u32, item_type) {
+                Some(present) => (
+                    if present.display_name.trim().is_empty() {
+                        proposal.display_name.clone()
+                    } else {
+                        present.display_name.clone()
+                    },
+                    if present.note.trim().is_empty() {
+                        proposal.note.clone()
+                    } else {
+                        present.note.clone()
+                    },
+                    present.aliases.clone(),
+                    present.favorite,
+                    present.metadata.clone(),
+                ),
+                None => (
+                    proposal.display_name.clone(),
+                    proposal.note.clone(),
+                    proposal.aliases.clone(),
+                    proposal.favorite,
+                    proposal.metadata.clone(),
+                ),
+            };
 
         let mut item = Item::new(item_type, proposal.id_u32, proposal.classification);
         item.display_name = display_name;
@@ -778,6 +785,7 @@ pub fn resolve_import(
         item.aliases = aliases;
         item.favorite = favorite;
         item.metadata = metadata;
+        item.metadata.fill_missing(&proposal.metadata);
         item.observations = proposal.observations.clone();
         items.push(item);
     }
@@ -791,9 +799,10 @@ pub fn apply_catalog_delta(current: &Catalog, delta: &CatalogDelta) -> Catalog {
     for item in &delta.items {
         match next.get_typed(item.id_u32, item.item_type) {
             Some(present) => {
-                // Idempotent: keep the existing entry, merge provenance only.
-                let key = present.item_key.clone();
-                next.observe_many(&key, &item.observations);
+                let mut merged = present.clone();
+                merged.metadata.fill_missing(&item.metadata);
+                next.insert(merged);
+                next.observe_many(&item.item_key, &item.observations);
             }
             None => next.insert(item.clone()),
         }

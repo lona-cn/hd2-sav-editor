@@ -28,7 +28,15 @@ use sav_codec::{SaveImage, MAX_INPUT};
 
 const BUNDLED_CATALOG_JSON: &str = include_str!("../../assets/catalog.v2.json");
 
-fn sync_bundled_catalog_facts(catalog: &mut Catalog, bundled: &Catalog) -> (usize, usize) {
+fn sync_bundled_catalog_facts(catalog: &mut Catalog, bundled: &Catalog) -> (usize, usize, usize) {
+    // The original 68 armors have save observations; SDK-only additions do not.
+    // Recognize the old bundle by IDs, not editable names, and leave custom subsets alone.
+    let upgrade_bundle = bundled
+        .items()
+        .iter()
+        .filter(|item| item.item_type == ItemType::Armor && !item.observations.is_empty())
+        .all(|item| !catalog.by_id(item.id_u32).is_empty());
+    let mut added = 0;
     let verified = bundled
         .items()
         .iter()
@@ -51,6 +59,14 @@ fn sync_bundled_catalog_facts(catalog: &mut Catalog, bundled: &Catalog) -> (usiz
                 .filter(|item| !item.classification.is_authoritative())
         });
         let Some(candidate) = candidate else {
+            if upgrade_bundle
+                && source.item_type == ItemType::Armor
+                && catalog.by_id(source.id_u32).is_empty()
+                && catalog.len() < loadout_domain::catalog::MAX_ITEMS
+            {
+                catalog.insert(source.clone());
+                added += 1;
+            }
             continue;
         };
         let item_key = candidate.item_key.clone();
@@ -66,11 +82,47 @@ fn sync_bundled_catalog_facts(catalog: &mut Catalog, bundled: &Catalog) -> (usiz
         } else {
             item_key
         };
-        if catalog.fill_missing_passive_metadata(&resolved_key, &source.metadata) {
+        let Some(existing) = catalog.get(&resolved_key) else {
+            continue;
+        };
+        if existing.item_type != ItemType::Armor {
+            continue;
+        }
+        let mut item = existing.clone();
+        // Only replace exact shipped defaults, independently of custom names/notes.
+        if item.id_u32 == 0xDE63_1A28 {
+            if item.display_name == "O-2 重装操作者" {
+                item.display_name.clear();
+            }
+            if item.metadata.passive_tags == ["Oxygenator"] {
+                item.metadata.passive_tags.clear();
+            }
+            if item.metadata.passive_description.as_deref()
+                == Some("提高步行与奔跑速度；提高滑铲速度并延长滑铲时间。")
+            {
+                item.metadata.passive_description = None;
+            }
+        }
+        if matches!(item.id_u32, 0xB69D_F10D | 0xC7A5_782F)
+            && item.metadata.passive_tags == ["Supplementary Adrenaline"]
+        {
+            item.metadata.passive_tags.clear();
+        }
+        if item.display_name.trim().is_empty() {
+            item.display_name.clone_from(&source.display_name);
+        }
+        for alias in &source.aliases {
+            if item.aliases.len() < 64 && !item.aliases.contains(alias) {
+                item.aliases.push(alias.clone());
+            }
+        }
+        item.metadata.fill_missing(&source.metadata);
+        if item != *existing {
+            catalog.insert(item);
             enriched += 1;
         }
     }
-    (promoted, enriched)
+    (promoted, enriched, added)
 }
 
 /// A loaded import preview plus the decisions made about it.
@@ -183,14 +235,14 @@ impl AppState {
         let (catalog, catalog_status) = if workspace.catalog_path().is_file() {
             match workspace.load_catalog() {
                 Ok(mut catalog) => {
-                    let (promoted, enriched) =
+                    let (promoted, enriched, added) =
                         sync_bundled_catalog_facts(&mut catalog, &bundled_catalog);
-                    let status = if promoted == 0 && enriched == 0 {
+                    let status = if promoted == 0 && enriched == 0 && added == 0 {
                         None
                     } else {
                         Some(match workspace.save_catalog(&catalog) {
                             Ok(()) => StatusLine::info(format!(
-                                "已更新目录：确认 {promoted} 件装备分类，补齐 {enriched} 件护甲被动"
+                                "已更新目录：新增 {added} 件护甲，确认 {promoted} 件装备分类，更新 {enriched} 件护甲资料"
                             )),
                             Err(error) => StatusLine::error(format!(
                                 "目录已在本次运行中更新，但无法保存：{error}"
