@@ -119,6 +119,55 @@ fn half_written_file_keeps_last_good_and_then_publishes() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn length_mismatch_reports_diagnostic_and_rechecks_the_last_good_revision() {
+    let dir = temp_dir("length_diagnostic");
+    let path = dir.join("testament_new.sav");
+    let baseline = baseline_bytes();
+    std::fs::write(&path, &baseline).unwrap();
+    let mut reader = StableReader::default();
+    reader.open(&path).unwrap();
+    reader.seed_accepted(local_io::sha256_hex(&baseline));
+
+    // Grow the declared logical extent by one zero byte from the existing padding.
+    let mut mismatch = baseline.clone();
+    mismatch[0x14..0x18].copy_from_slice(&572_089u32.to_le_bytes());
+    mismatch[0x1C..0x24].copy_from_slice(&572_089u64.to_le_bytes());
+    let crc = sav_codec::crc32(&mismatch[0x10..]);
+    mismatch[0x0C..0x10].copy_from_slice(&crc.to_le_bytes());
+    std::fs::write(&path, &mismatch).unwrap();
+
+    let start = Instant::now();
+    assert!(matches!(
+        reader.poll(start),
+        Some(MonitorEvent::Pending { .. })
+    ));
+    match reader.poll(start + SETTLE_WINDOW).unwrap() {
+        MonitorEvent::ReadError {
+            length_mismatch: Some(diagnostic),
+            ..
+        } => {
+            assert_eq!((diagnostic.stored, diagnostic.logical), (572_088, 572_089));
+            assert!(!diagnostic.checksum_matches_outer_length);
+        }
+        other => panic!("expected a read-only diagnosis, got {other:?}"),
+    }
+    assert_eq!(std::fs::read(&path).unwrap(), mismatch);
+
+    std::fs::write(&path, &baseline).unwrap();
+    let returned = start + SETTLE_WINDOW * 2;
+    assert!(matches!(
+        reader.poll(returned),
+        Some(MonitorEvent::Pending { .. })
+    ));
+    assert!(matches!(
+        reader.poll(returned + SETTLE_WINDOW),
+        Some(MonitorEvent::Snapshot { changed: false, .. })
+    ));
+    assert!(reader.poll(returned + SETTLE_WINDOW * 2).is_none());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// D02: the game replaces the file by rename; the tool must follow it.
 #[test]
 fn rename_replace_is_followed_without_holding_a_handle() {

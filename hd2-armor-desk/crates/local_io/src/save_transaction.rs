@@ -125,7 +125,7 @@ pub struct PreparedCommit {
 /// Why a transaction could not proceed.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum CommitError {
-    #[error("源文件已被外部更新，拒绝覆盖；请重新读取后再编辑")]
+    #[error("源文件与草稿版本不一致，未保存；请重新读取后再编辑")]
     SourceChanged,
     #[error("目标文件已存在：{0}")]
     TargetExists(String),
@@ -143,6 +143,8 @@ pub enum CommitError {
     Busy,
     #[error("此存档布局未经核验，不能写入")]
     LayoutNotWritable,
+    #[error("最新存档长度不一致；请重新打开，确认后备份并写回")]
+    CompatibilityRequiresReview,
 }
 
 /// Freeze a commit: build the output bytes and verify them before touching disk.
@@ -154,6 +156,11 @@ pub fn prepare_commit(
     diff: &HumanReadableDiff,
     generation: u64,
 ) -> Result<PreparedCommit, CommitError> {
+    // The bytes used for encoding must match the preview, not merely the
+    // bytes observed later at replacement time. Save-as has no such later check.
+    if sha256_hex(image.raw()) != snapshot.sha256 {
+        return Err(CommitError::SourceChanged);
+    }
     let changed = diff
         .patches
         .iter()
@@ -475,6 +482,9 @@ pub fn commit_to_source_force_latest(
     let current_sha = sha256_hex(&current);
     let image = SaveImage::decode(current)
         .map_err(|error| CommitError::OutputInvalid(format!("最新源文件无法解码：{error}")))?;
+    if image.compatibility_warning().is_some() {
+        return Err(CommitError::CompatibilityRequiresReview);
+    }
     if !image.is_writable() {
         return Err(CommitError::LayoutNotWritable);
     }

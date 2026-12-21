@@ -645,6 +645,126 @@ fn an_unknown_layout_offers_no_write_back(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_length_mismatch_can_be_copied_without_opening_the_save(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    let mut raw = std::fs::read(fixture("valid_baseline.bin")).unwrap();
+    raw[0x14..0x18].copy_from_slice(&572_089u32.to_le_bytes());
+    raw[0x1C..0x24].copy_from_slice(&572_089u64.to_le_bytes());
+    let crc = sav_codec::crc32(&raw[0x10..]);
+    raw[0x0C..0x10].copy_from_slice(&crc.to_le_bytes());
+    let path = env.root().join("private-path.sav");
+    std::fs::write(&path, &raw).unwrap();
+    cx.update(|_, cx| {
+        view.update(cx, |view, cx| view.open_initial_path(path.clone(), cx));
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        assert!(state.snapshot.is_none());
+        assert!(state.draft.is_none());
+        assert!(!state.can_write());
+        assert!(state.status.is_error);
+    });
+    click(&mut cx, "copy-length-diagnostic");
+    let text = cx.read_from_clipboard().unwrap().text().unwrap();
+    assert!(text.contains("外层逻辑长度：572089"));
+    assert!(text.contains("正文头部长度值（0x08）：572088"));
+    assert!(text.contains("+1 字节"));
+    assert!(text.contains("060100003EEACEA6B8BA0800"));
+    assert!(text.contains("内层校验：不匹配"));
+    assert!(!text.contains("private-path"));
+    assert_eq!(std::fs::read(&path).unwrap(), raw);
+
+    open(&view, &mut cx, "valid_baseline.bin");
+    render(&mut cx);
+    assert!(cx.debug_bounds("copy-length-diagnostic").is_none());
+    assert!(cx.update(|_, cx| view.read(cx).state().read(cx).can_write()));
+}
+
+#[gpui_kit::test]
+fn a_compatible_length_mismatch_can_be_edited_and_written_with_backup(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let live = env.root().join("compatible.sav");
+    let baseline =
+        SaveImage::decode(std::fs::read(fixture("valid_baseline.bin")).unwrap()).unwrap();
+    let mut payload = baseline.payload().to_vec();
+    payload.push(0); // Include one zero byte from the original LZ4 padding in the outer extent.
+    let checksum = sav_codec::inner_checksum(&payload);
+    payload[12..16].copy_from_slice(&checksum.to_le_bytes());
+
+    // Replace only the first block with a valid literal-only raw LZ4 block.
+    let size = sav_codec::BLOCK_SIZE;
+    let old_first_block = baseline.compressed_block_lengths()[0];
+    let mut block = vec![0xF0];
+    block.extend(std::iter::repeat_n(255, (size - 15) / 255));
+    block.push(((size - 15) % 255) as u8);
+    block.extend_from_slice(&payload[..size]);
+    let mut original = baseline.raw()[..0x24].to_vec();
+    original.extend_from_slice(&(block.len() as u32).to_le_bytes());
+    original.extend_from_slice(&block);
+    original.extend_from_slice(&baseline.raw()[0x28 + old_first_block..]);
+    let stored_size = (original.len() - 0x1C) as u32;
+    original[0x10..0x14].copy_from_slice(&stored_size.to_le_bytes());
+    original[0x14..0x18].copy_from_slice(&(payload.len() as u32).to_le_bytes());
+    original[0x1C..0x24].copy_from_slice(&(payload.len() as u64).to_le_bytes());
+    let crc = sav_codec::crc32(&original[0x10..]);
+    original[0x0C..0x10].copy_from_slice(&crc.to_le_bytes());
+    std::fs::write(&live, &original).unwrap();
+
+    let (view, mut cx) = build(cx);
+    cx.update(|_, cx| view.update(cx, |view, cx| view.open_initial_path(live.clone(), cx)));
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| view.read(cx).state().read(cx).can_write()));
+    click(&mut cx, "copy-length-diagnostic");
+    assert!(cx
+        .read_from_clipboard()
+        .unwrap()
+        .text()
+        .unwrap()
+        .contains("+1 字节"));
+    click(&mut cx, "action-copy-body-id-to-head");
+
+    let prepared = cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        let snapshot = state.snapshot.as_ref().unwrap();
+        let diff = state.diff.as_ref().unwrap();
+        let image = SaveImage::decode(original.clone()).unwrap();
+        local_io::prepare_commit(&live, snapshot, &image, &diff.patches, diff, 0).unwrap()
+    });
+    let backups = env.root().join("force-test-backups");
+    assert!(matches!(
+        local_io::commit_to_source_force_latest(&prepared, &backups),
+        Err(local_io::CommitError::CompatibilityRequiresReview)
+    ));
+    assert!(!backups.exists());
+    assert_eq!(std::fs::read(&live).unwrap(), original);
+
+    click(&mut cx, "action-commit");
+    render(&mut cx);
+    assert!(cx.debug_bounds("action-force-latest").is_none());
+    click(&mut cx, "action-safe-write");
+    let backup = cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        let receipt = state.last_commit.as_ref().unwrap();
+        assert!(receipt.is_verified());
+        assert!(state
+            .snapshot
+            .as_ref()
+            .unwrap()
+            .compatibility_warning
+            .is_some());
+        receipt.backup_path.clone().unwrap()
+    });
+    assert_eq!(std::fs::read(backup).unwrap(), original);
+    let result = SaveImage::decode(std::fs::read(&live).unwrap()).unwrap();
+    assert_eq!(result.compatibility_warning().unwrap().stored, 572_088);
+    assert_eq!(result.logical_size(), 572_089);
+    assert_eq!(result.read_u32(fields::HEAD).unwrap(), 0xD346_1392);
+    assert_eq!(result.read_u32(fields::BODY).unwrap(), 0xD346_1392);
+}
+
+#[gpui_kit::test]
 fn an_empty_catalog_never_claims_a_type_for_the_head_slot(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
@@ -695,6 +815,61 @@ fn restore_is_reachable_and_whole_file_scoped(cx: &mut TestAppContext) {
         before,
         "打开恢复对话框绝不能改动源文件"
     );
+}
+
+#[gpui_kit::test]
+fn whole_file_restore_targets_the_diagnosed_file_not_the_previous_snapshot(
+    cx: &mut TestAppContext,
+) {
+    let env = ScratchEnv::install();
+    let previous = env.root().join("previous.sav");
+    let rejected = env.root().join("rejected.sav");
+    let previous_bytes = std::fs::read(fixture("valid_baseline.bin")).unwrap();
+    std::fs::write(&previous, &previous_bytes).unwrap();
+    let mut rejected_bytes = previous_bytes.clone();
+    rejected_bytes[0x14..0x18].copy_from_slice(&572_089u32.to_le_bytes());
+    rejected_bytes[0x1C..0x24].copy_from_slice(&572_089u64.to_le_bytes());
+    let crc = sav_codec::crc32(&rejected_bytes[0x10..]);
+    rejected_bytes[0x0C..0x10].copy_from_slice(&crc.to_le_bytes());
+    std::fs::write(&rejected, &rejected_bytes).unwrap();
+
+    let (view, mut cx) = build(cx);
+    for path in [&previous, &rejected] {
+        cx.update(|_, cx| view.update(cx, |view, cx| view.open_initial_path(path.clone(), cx)));
+        cx.run_until_parked();
+    }
+    let backup_root = cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        // A failed open may retain the older draft, but it is not the restore target.
+        assert_eq!(Path::new(&state.snapshot.as_ref().unwrap().path), previous);
+        assert!(state.length_mismatch.is_some());
+        assert!(!state.can_write());
+        state.workspace.backups_dir()
+    });
+    std::fs::create_dir_all(&backup_root).unwrap();
+    let backup = std::fs::read(fixture("valid_head_armor.bin")).unwrap();
+    std::fs::write(backup_root.join("known_backup.sav"), &backup).unwrap();
+
+    click(&mut cx, "toolbar-tools");
+    click(&mut cx, "toolbar-restore");
+    click(&mut cx, "restore-known_backup.sav");
+
+    assert_eq!(std::fs::read(&previous).unwrap(), previous_bytes);
+    assert_eq!(std::fs::read(&rejected).unwrap(), backup);
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        let receipt = state.last_commit.as_ref().unwrap();
+        assert!(receipt.is_verified());
+        assert_eq!(
+            std::fs::read(receipt.backup_path.as_ref().unwrap()).unwrap(),
+            rejected_bytes
+        );
+        let snapshot = state.snapshot.as_ref().unwrap();
+        assert_eq!(Path::new(&snapshot.path), rejected.canonicalize().unwrap());
+        assert_eq!(snapshot.raw, backup);
+        assert!(state.length_mismatch.is_none());
+        assert!(state.can_write());
+    });
 }
 
 #[gpui_kit::test]

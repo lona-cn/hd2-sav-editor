@@ -3,6 +3,17 @@
 
 use thiserror::Error;
 
+/// Diagnostic facts about differing length fields after outer validation and decompression.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("正文内层长度 {stored} 与逻辑长度 {logical} 不一致")]
+pub struct LengthMismatch {
+    pub stored: u32,
+    pub logical: u32,
+    pub header: [u8; 12],
+    /// Result of applying the current checksum rule to the outer logical extent only.
+    pub checksum_matches_outer_length: bool,
+}
+
 /// Decoding failures, ordered the way `SaveImage::decode` checks them.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum DecodeError {
@@ -47,8 +58,8 @@ pub enum DecodeError {
     #[error("终端填充区存在非零字节")]
     NonZeroPadding,
 
-    #[error("正文内层长度 {stored} 与逻辑长度 {logical} 不一致")]
-    InnerLengthMismatch { stored: usize, logical: usize },
+    #[error(transparent)]
+    InnerLengthMismatch(LengthMismatch),
 
     #[error("内层 MurmurHash64A-low32 校验失败（存储 0x{stored:08X}，计算 0x{calculated:08X}）：禁止写入")]
     BadInnerHash { stored: u32, calculated: u32 },
@@ -58,6 +69,13 @@ pub enum DecodeError {
 }
 
 impl DecodeError {
+    pub fn length_mismatch(&self) -> Option<LengthMismatch> {
+        match self {
+            Self::InnerLengthMismatch(diagnostic) => Some(*diagnostic),
+            _ => None,
+        }
+    }
+
     /// Whether a watcher should treat this as "still being written" rather than
     /// a hard failure. Both are retried, but only this one is expected to clear.
     pub fn is_transient(&self) -> bool {
@@ -79,6 +97,9 @@ impl DecodeError {
 pub enum EncodeError {
     #[error("此存档布局未经核验，只允许查看，不能按已知字段写入")]
     LayoutNotWritable,
+
+    #[error("兼容写入只允许修改头部或身体护甲槽（请求偏移 {offset:#x}）")]
+    CompatibilityArmorOnly { offset: usize },
 
     #[error("偏移 {offset:#x} 的修改超出正文范围")]
     PatchOutOfBounds { offset: usize },

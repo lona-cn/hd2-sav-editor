@@ -22,6 +22,7 @@ fn snapshot_from(image: &SaveImage) -> Snapshot {
         path: "fixture.sav".into(),
         writable: image.is_writable(),
         readonly_reason: None,
+        compatibility_warning: image.compatibility_warning(),
         outer_crc32: image.outer_crc32(),
         inner_low32: image.inner_low32(),
     }
@@ -325,6 +326,7 @@ fn preset_application_preserves_unrelated_newer_data() {
         path: "today.sav".into(),
         writable: true,
         readonly_reason: None,
+        compatibility_warning: None,
         outer_crc32: 0,
         inner_low32: 0,
     };

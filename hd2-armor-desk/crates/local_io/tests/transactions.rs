@@ -42,6 +42,7 @@ fn snapshot_from(path: &Path, image: &SaveImage) -> Snapshot {
         path: path.display().to_string(),
         writable: image.is_writable(),
         readonly_reason: image.support().detail().map(str::to_string),
+        compatibility_warning: image.compatibility_warning(),
         outer_crc32: image.outer_crc32(),
         inner_low32: image.inner_low32(),
     }
@@ -260,6 +261,51 @@ fn commit_refuses_when_the_source_changed_since_the_draft() {
         "a refused commit must not create a backup directory"
     );
 
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn prepare_refuses_to_encode_a_revision_other_than_the_preview() {
+    let dir = temp_dir("conflict_at_prepare");
+    let source = dir.join("testament_new.sav");
+    let original = fixture("valid_baseline.bin");
+    std::fs::write(&source, &original).unwrap();
+    let baseline = SaveImage::decode(original.clone()).unwrap();
+    let snapshot = snapshot_from(&source, &baseline);
+    let catalog = catalog_with_armor();
+    let intent = LoadoutIntent {
+        head: SlotIntent::Set { item: armor_ref() },
+        body: SlotIntent::Keep,
+    };
+    let diff = preview_intent(&snapshot, &catalog, &intent).unwrap();
+
+    // The head still matches the preview, so checking only the patch's old
+    // bytes cannot detect this external body change.
+    let external = fixture("valid_body_b01.bin");
+    std::fs::write(&source, &external).unwrap();
+    let latest = SaveImage::decode(std::fs::read(&source).unwrap()).unwrap();
+    assert_eq!(
+        latest.read_u32(fields::HEAD),
+        baseline.read_u32(fields::HEAD)
+    );
+    assert_ne!(
+        latest.read_u32(fields::BODY),
+        baseline.read_u32(fields::BODY)
+    );
+    let result = prepare_commit(&source, &snapshot, &latest, &diff.patches, &diff, 1);
+    // A copy based on the approved preview still works without adopting B.
+    let from_preview = prepare_commit(&source, &snapshot, &baseline, &diff.patches, &diff, 1)
+        .expect("the approved snapshot remains a valid source for save-as");
+    let exported = dir.join("preview_copy.sav");
+    save_copy(&from_preview, &exported).unwrap();
+    let copy = SaveImage::decode(std::fs::read(&exported).unwrap()).unwrap();
+    assert_eq!(copy.read_u32(fields::BODY), baseline.read_u32(fields::BODY));
+    assert_eq!(std::fs::read(&source).unwrap(), external);
+
+    // Even if the path returns to the approved bytes, there is no prepared
+    // output from the other revision to export or write back.
+    std::fs::write(&source, &original).unwrap();
+    assert!(matches!(result, Err(local_io::CommitError::SourceChanged)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -624,6 +670,7 @@ fn later_block_edit_refreshes_the_inner_hash() {
         path: "fixture".into(),
         writable: true,
         readonly_reason: None,
+        compatibility_warning: None,
         outer_crc32: image.outer_crc32(),
         inner_low32: image.inner_low32(),
     };

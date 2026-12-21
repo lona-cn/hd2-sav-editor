@@ -26,9 +26,10 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::Root;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{
-    div, list, prelude::FluentBuilder as _, px, relative, rgb, App, AppContext as _, Context, Div,
-    Entity, InteractiveElement as _, IntoElement, ListAlignment, ListState, ParentElement as _,
-    Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
+    div, list, prelude::FluentBuilder as _, px, relative, rgb, App, AppContext as _, ClipboardItem,
+    Context, Div, Entity, InteractiveElement as _, IntoElement, ListAlignment, ListState,
+    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window,
 };
 use loadout_domain::{HumanReadableDiff, ItemRef, ItemType, SlotIntent, Snapshot};
 
@@ -50,6 +51,7 @@ const DANGER: u32 = 0xF06B67;
 const DANGER_DIM: u32 = 0x321B1E;
 const OK: u32 = 0x65D49A;
 const INFO: u32 = 0x74BED0;
+const LENGTH_COMPATIBILITY_NOTICE: &str = "这份存档的两个长度值不同。工具会保留原长度，只改所选护甲槽并更新校验值；游戏能否接受修改尚未验证。";
 
 type LegalAcknowledgementWriter = fn() -> std::io::Result<()>;
 
@@ -130,11 +132,10 @@ fn begin_commit(
 ) -> bool {
     let generation = request.generation;
     let source = PathBuf::from(&request.snapshot.path);
-    let patches = request.diff.patches.clone();
     let snapshot = request.snapshot;
     let diff = request.diff;
     let task = state_entity.update(cx, |state, cx| {
-        if state.save_in_flight || state.reader.generation().0 != generation {
+        if state.save_in_flight || !state.can_write() || state.reader.generation().0 != generation {
             return None;
         }
         state.save_in_flight = true;
@@ -145,9 +146,7 @@ fn begin_commit(
             }
         });
         cx.notify();
-        Some(spawn_prepare(
-            source, snapshot, patches, diff, generation, mode, cx,
-        ))
+        Some(spawn_prepare(source, snapshot, diff, generation, cx))
     });
     let Some(task) = task else {
         return false;
@@ -500,7 +499,7 @@ impl WorkspaceView {
 
     /// Open a save from a chosen path.
     fn open_path(&mut self, path: PathBuf, cx: &mut Context<Self>) {
-        let generation = self.state.update(cx, |state, cx| {
+        let request = self.state.update(cx, |state, cx| {
             if state.save_in_flight {
                 state.status =
                     StatusLine::error("保存或恢复正在进行，完成前不能切换存档".to_string());
@@ -509,15 +508,16 @@ impl WorkspaceView {
             }
             let previous_generation = state.reader.generation().0;
             match state.reader.open(&path) {
-                Ok(_) => {
+                Ok(identity) => {
                     let generation = state.reader.generation().0;
+                    state.restore_target = None;
                     if generation != previous_generation && state.watching {
                         state.watching = false;
                         state.watch_task = None;
                     }
                     state.status = StatusLine::info(format!("正在读取 {}", path.display()));
                     cx.notify();
-                    Some(generation)
+                    Some((generation, identity.canonical))
                 }
                 Err(error) => {
                     state.status = StatusLine::error(format!("无法打开存档：{error}"));
@@ -526,12 +526,12 @@ impl WorkspaceView {
                 }
             }
         });
-        let Some(generation) = generation else {
+        let Some((generation, canonical_path)) = request else {
             return;
         };
-        let task = self
-            .state
-            .update(cx, |_, cx| spawn_open_save(path, generation, cx));
+        let task = self.state.update(cx, |_, cx| {
+            spawn_open_save(path, canonical_path, generation, cx)
+        });
         cx.spawn(async move |view, cx| {
             let result = task.await;
             view.update(cx, |view, cx| view.apply_background(result, cx))
@@ -585,17 +585,39 @@ impl WorkspaceView {
                     state.last_disk_revision = Some(snapshot.sha256.clone());
                     state.draft = Some(loadout_domain::Draft::new((*snapshot).clone()));
                     state.snapshot = Some(*snapshot);
+                    state.length_mismatch = None;
+                    state.restore_target = state
+                        .reader
+                        .identity()
+                        .map(|identity| identity.canonical.clone());
                     state.status = StatusLine::info(format!("已打开 {}", path.display()));
                     state.refresh_diff();
                 }
                 BackgroundResult::OpenFailed {
                     generation,
                     message,
+                    length_mismatch,
                 } => {
                     if state.reader.generation().0 != generation {
                         return;
                     }
-                    state.status = StatusLine::error(message);
+                    state.length_mismatch = length_mismatch;
+                    state.restore_target = if length_mismatch.is_some() {
+                        state
+                            .reader
+                            .identity()
+                            .map(|identity| identity.canonical.clone())
+                    } else {
+                        None
+                    };
+                    if length_mismatch.is_some() {
+                        state.reader.revalidate_accepted();
+                    }
+                    state.status = StatusLine::error(if length_mismatch.is_some() {
+                        format!("{message}；仅可诊断，未打开此版本。")
+                    } else {
+                        message
+                    });
                 }
                 BackgroundResult::ImportPreview(result) => match *result {
                     Ok(pending) => {
@@ -946,6 +968,9 @@ impl WorkspaceView {
     fn open_save_as_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(snapshot), Some(diff)) = ({
             let state = self.state.read(cx);
+            if state.length_mismatch.is_some() {
+                return;
+            }
             (state.snapshot.clone(), state.diff.clone())
         }) else {
             self.state.update(cx, |state, cx| {
@@ -962,7 +987,6 @@ impl WorkspaceView {
             return;
         }
 
-        let patches = diff.patches.clone();
         let diff_for_prepare = diff.clone();
         let source = PathBuf::from(&snapshot.path);
         let default_name =
@@ -976,7 +1000,6 @@ impl WorkspaceView {
 
         window.open_dialog(cx, move |dialog, _, _| {
             let state_entity = state_entity.clone();
-            let patches = patches.clone();
             let diff = diff_for_prepare.clone();
             let snapshot = snapshot.clone();
             let source = source.clone();
@@ -985,7 +1008,10 @@ impl WorkspaceView {
             dialog
                 .title("另存为新配装")
                 .width(px(540.0))
-                .child("将当前改动写入一个新文件；原存档不会被修改。")
+                .child("将当前预览另存为新文件，不会修改原存档，也不会合并磁盘上的后续改动。")
+                .when(snapshot.compatibility_warning.is_some(), |dialog| {
+                    dialog.child(LENGTH_COMPATIBILITY_NOTICE)
+                })
                 .child(format!("默认文件名：{default_name}"))
                 .child(format!("目录：{}", default_dir.display()))
                 .footer(
@@ -1003,17 +1029,20 @@ impl WorkspaceView {
                     else {
                         return false;
                     };
-                    let task = state_entity.update(cx, |_, cx| {
-                        spawn_prepare(
+                    let Some(task) = state_entity.update(cx, |state, cx| {
+                        if !state.can_write() || state.reader.generation().0 != generation {
+                            return None;
+                        }
+                        Some(spawn_prepare(
                             source.clone(),
                             snapshot.clone(),
-                            patches.clone(),
                             diff.clone(),
                             generation,
-                            CommitMode::Safe,
                             cx,
-                        )
-                    });
+                        ))
+                    }) else {
+                        return false;
+                    };
                     let state_for_copy = state_entity.clone();
                     window
                         .spawn(cx, async move |window_cx| {
@@ -1058,11 +1087,10 @@ impl WorkspaceView {
         if state.save_in_flight {
             return;
         }
-        let Some(snapshot) = state.snapshot.clone() else {
+        let Some(target) = state.restore_target.clone() else {
             return;
         };
         let backups = list_backups(state);
-        let target = PathBuf::from(&snapshot.path);
         let backup_root = state.workspace.backups_dir();
         let state_entity = self.state.clone();
         let generation = state.reader.generation().0;
@@ -1115,6 +1143,7 @@ impl WorkspaceView {
                                     let task = state_for_row.update(cx, |state, cx| {
                                         if state.save_in_flight
                                             || state.reader.generation().0 != generation
+                                            || state.restore_target.as_ref() != Some(&target_for_row)
                                         {
                                             return None;
                                         }
@@ -1140,18 +1169,20 @@ impl WorkspaceView {
                                             let message = match task.await {
                                                 Ok(receipt) => {
                                                     let text = receipt.summary();
-                                                    state_after.update(window_cx, |state, _| {
+                                                    state_after.update(window_cx, |state, cx| {
                                                         state.record_restore(generation, receipt);
+                                                        cx.notify();
                                                     });
                                                     text
                                                 }
                                                 Err(message) => {
-                                                    state_after.update(window_cx, |state, _| {
+                                                    state_after.update(window_cx, |state, cx| {
                                                         state.save_in_flight = false;
                                                         if state.reader.generation().0 == generation {
                                                             state.status =
                                                                 StatusLine::error(message.clone());
                                                         }
+                                                        cx.notify();
                                                     });
                                                     format!("恢复失败：{message}")
                                                 }
@@ -1177,14 +1208,15 @@ impl WorkspaceView {
     /// Open the write-back confirmation dialog.
     fn open_commit_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
-        if state.save_in_flight {
+        if state.save_in_flight || !state.can_write() {
             return;
         }
         let (Some(snapshot), Some(diff)) = (state.snapshot.clone(), state.diff.clone()) else {
             return;
         };
+        let compatibility = snapshot.compatibility_warning.is_some();
         let source = snapshot.path.clone();
-        let summary = if diff.is_empty() {
+        let summary = if diff.is_empty() && !compatibility {
             "所选装备与当前存档相同；仍可将选择应用到最新存档。".to_string()
         } else {
             diff.summary()
@@ -1225,36 +1257,44 @@ impl WorkspaceView {
                         .bg(rgb(DANGER_DIM))
                         .text_sm()
                         .text_color(rgb(DANGER))
-                        .child(
+                        .child(if compatibility {
+                            LENGTH_COMPATIBILITY_NOTICE
+                        } else {
                             "安全写回：存档被其他程序修改时停止写入。\
                              风险写入：读取最新存档，只替换所选部位，保留其他内容。\
-                             游戏之后仍可能覆盖你的修改。",
-                        ),
+                             游戏之后仍可能覆盖你的修改。"
+                        }),
                 )
                 .footer(
                     DialogFooter::new()
-                        .child(
-                            Button::new("force-latest")
-                                .debug_selector(|| "action-force-latest".into())
-                                .label("风险写入最新文件")
-                                .ghost()
-                                .tooltip("保留最新文件的其他内容，并覆盖所选护甲槽位")
-                                .on_click(move |_, window, cx| {
-                                    if begin_commit(
-                                        force_state.clone(),
-                                        force_request.clone(),
-                                        CommitMode::ForceLatest,
-                                        window,
-                                        cx,
-                                    ) {
-                                        window.close_dialog(cx);
-                                    }
-                                }),
-                        )
+                        .when(!compatibility, |footer| {
+                            footer.child(
+                                Button::new("force-latest")
+                                    .debug_selector(|| "action-force-latest".into())
+                                    .label("风险写入最新文件")
+                                    .ghost()
+                                    .tooltip("保留最新文件的其他内容，并覆盖所选护甲槽位")
+                                    .on_click(move |_, window, cx| {
+                                        if begin_commit(
+                                            force_state.clone(),
+                                            force_request.clone(),
+                                            CommitMode::ForceLatest,
+                                            window,
+                                            cx,
+                                        ) {
+                                            window.close_dialog(cx);
+                                        }
+                                    }),
+                            )
+                        })
                         .child(
                             Button::new("safe-write")
                                 .debug_selector(|| "action-safe-write".into())
-                                .label("安全写回")
+                                .label(if compatibility {
+                                    "备份并兼容写回"
+                                } else {
+                                    "安全写回"
+                                })
                                 .primary()
                                 .tooltip("源文件变化时拒绝写入")
                                 .on_click(move |_, window, cx| {
@@ -1683,7 +1723,22 @@ impl WorkspaceView {
                     })
                     .when(state.snapshot.is_some() && !state.can_write(), |this| {
                         this.child(div().text_xs().text_color(rgb(DANGER)).child("只读"))
-                    }),
+                    })
+                    .when(
+                        state.can_write()
+                            && state
+                                .snapshot
+                                .as_ref()
+                                .is_some_and(|snapshot| snapshot.compatibility_warning.is_some()),
+                        |this| {
+                            this.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(ACCENT))
+                                    .child("长度不一致 · 兼容编辑"),
+                            )
+                        },
+                    ),
             )
     }
 
@@ -2106,6 +2161,8 @@ impl WorkspaceView {
         let can_undo = state.can_undo();
         let state_label = if busy {
             "正在写入"
+        } else if state.length_mismatch.is_some() {
+            "仅可诊断"
         } else if in_conflict {
             "需要处理冲突"
         } else if dirty {
@@ -2113,7 +2170,9 @@ impl WorkspaceView {
         } else {
             "当前无改动"
         };
-        let state_color = if state.snapshot.is_none() {
+        let state_color = if state.length_mismatch.is_some() {
+            DANGER
+        } else if state.snapshot.is_none() {
             MUTED
         } else if in_conflict {
             DANGER
@@ -2185,7 +2244,9 @@ impl WorkspaceView {
                                     .debug_selector(|| "action-save-as".into())
                                     .label("另存副本")
                                     .tooltip("保留原存档，将配装写入新文件")
-                                    .when(!dirty || busy, |button| button.disabled(true))
+                                    .when(!dirty || !can_write || busy, |button| {
+                                        button.disabled(true)
+                                    })
                                     .on_click(cx.listener(|view, _, window, cx| {
                                         view.open_save_as_dialog(window, cx);
                                     })),
@@ -2234,6 +2295,8 @@ impl WorkspaceView {
         let state = self.state.read(cx);
         let watching = state.watching;
         let has_snapshot = state.snapshot.is_some();
+        let has_length_mismatch = state.length_mismatch.is_some();
+        let can_restore = state.restore_target.is_some();
         let busy = state.save_in_flight;
         let diagnostics = state.show_diagnostics;
         let update_busy = state.update_state.is_busy();
@@ -2363,7 +2426,7 @@ impl WorkspaceView {
                                 .debug_selector(|| "toolbar-restore".into())
                                 .label("恢复整份备份")
                                 .ghost()
-                                .disabled(!has_snapshot || busy)
+                                .disabled(!can_restore || busy)
                                 .on_click(cx.listener(|view, _, window, cx| {
                                     view.open_restore_dialog(window, cx);
                                 })),
@@ -2378,12 +2441,14 @@ impl WorkspaceView {
                                 })
                                 .ghost()
                                 .toggled(watching)
-                                .disabled(!has_snapshot)
+                                .disabled(!has_snapshot || (has_length_mismatch && !watching))
                                 .tooltip("自动读取存档变化，不会写入文件")
                                 .on_click(cx.listener(|view, _, _, cx| {
                                     let start = {
                                         let state = view.state.read(cx);
-                                        !state.watching && state.snapshot.is_some()
+                                        !state.watching
+                                            && state.snapshot.is_some()
+                                            && state.length_mismatch.is_none()
                                     };
                                     if start {
                                         view.start_watching(cx);
@@ -2437,6 +2502,14 @@ impl WorkspaceView {
     fn render_diagnostics(&self, cx: &mut Context<Self>) -> Div {
         let state = self.state.read(cx);
         let mut lines: Vec<String> = Vec::new();
+        if let Some(diagnostic) = state.length_diagnostic_lines() {
+            lines.extend(diagnostic);
+            if state.length_mismatch.is_some() && state.snapshot.is_some() {
+                lines.push("以下存档信息来自上次读取成功的版本。".into());
+            } else if state.length_mismatch.is_none() {
+                lines.push(LENGTH_COMPATIBILITY_NOTICE.into());
+            }
+        }
         if let Some(diff) = state.diff.as_ref() {
             lines.extend(diff.technical_lines());
         }
@@ -2643,19 +2716,44 @@ impl WorkspaceView {
         let state = self.state.read(cx);
         let error = state.status.is_error;
         let color = if error { DANGER } else { MUTED };
+        let has_length_mismatch = state.length_mismatch.is_some()
+            || state
+                .snapshot
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.compatibility_warning.is_some());
         div()
             .flex()
             .flex_shrink_0()
             .items_center()
+            .gap_2()
             .px_4()
             .py_1()
             .bg(rgb(if error { DANGER_DIM } else { BG }))
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .text_sm()
                     .text_color(rgb(color))
                     .child(state.status.text.clone()),
             )
+            .when(has_length_mismatch, |this| {
+                this.child(
+                    Button::new("copy-length-diagnostic")
+                        .debug_selector(|| "copy-length-diagnostic".into())
+                        .label("复制诊断信息")
+                        .ghost()
+                        .on_click(cx.listener(|view, _, window, cx| {
+                            if let Some(lines) = view.state.read(cx).length_diagnostic_lines() {
+                                cx.write_to_clipboard(ClipboardItem::new_string(lines.join("\n")));
+                                window.push_notification(
+                                    Notification::new().message("已复制诊断信息"),
+                                    cx,
+                                );
+                            }
+                        })),
+                )
+            })
     }
 
     fn render_presets(&self, cx: &mut Context<Self>) -> Div {

@@ -6,7 +6,7 @@
 //! * `payload` — `padded[..logical_size]`, the body that carries the fields.
 
 use crate::checksum::{crc32, inner_checksum, INNER_CHECKSUM_OFFSET};
-use crate::error::{DecodeError, EncodeError};
+use crate::error::{DecodeError, EncodeError, LengthMismatch};
 use crate::layout::{LayoutId, LayoutSupport};
 
 /// Bytes per decompressed block.
@@ -82,7 +82,8 @@ impl SaveImage {
             });
         }
 
-        let logical_size = read_u32(&raw, 0x14)? as usize;
+        let outer_length = read_u32(&raw, 0x14)?;
+        let logical_size = outer_length as usize;
         if !(16..=MAX_INPUT).contains(&logical_size) {
             return Err(DecodeError::InvalidLogicalSize { size: logical_size });
         }
@@ -139,40 +140,43 @@ impl SaveImage {
             return Err(DecodeError::NonZeroPadding);
         }
 
-        let payload = padded[..logical_size].to_vec();
-        let stored_inner = read_u32(&payload, 8)? as usize;
-        if stored_inner != logical_size {
-            return Err(DecodeError::InnerLengthMismatch {
+        let payload = &padded[..logical_size];
+        let stored_inner = read_u32(payload, 8)?;
+        let stored_hash = read_u32(payload, INNER_CHECKSUM_OFFSET)?;
+        let calculated_hash = inner_checksum(payload);
+        let support = if stored_inner != outer_length {
+            let mismatch = LengthMismatch {
                 stored: stored_inner,
-                logical: logical_size,
-            });
-        }
-
-        let stored_hash = read_u32(&payload, INNER_CHECKSUM_OFFSET)?;
-        let calculated_hash = inner_checksum(&payload);
-        if stored_hash != calculated_hash {
+                logical: outer_length,
+                header: payload[..12].try_into().unwrap(),
+                checksum_matches_outer_length: stored_hash == calculated_hash,
+            };
+            let Some(layout) = LayoutId::recognize_length_compatibility(payload, stored_inner)
+                .filter(|_| mismatch.checksum_matches_outer_length)
+            else {
+                return Err(DecodeError::InnerLengthMismatch(mismatch));
+            };
+            LayoutSupport::CompatibleWritable { layout, mismatch }
+        } else if stored_hash != calculated_hash {
             return Err(DecodeError::BadInnerHash {
                 stored: stored_hash,
                 calculated: calculated_hash,
             });
-        }
-
-        // Checksums are valid; only now does layout matching decide write access.
-        let support = if LayoutId::recognize(&payload).is_some() {
+        } else if LayoutId::recognize(payload).is_some() {
             LayoutSupport::KnownWritable
         } else {
             LayoutSupport::DecodedReadOnly {
                 reason: format!(
                     "正文长度 {} 或头部 {} 与已核验布局不一致",
                     payload.len(),
-                    hex_prefix(&payload, 12)
+                    hex_prefix(payload, 12)
                 ),
             }
         };
 
         Ok(SaveImage {
             raw,
-            payload,
+            payload: payload.to_vec(),
             compressed_blocks,
             full_blocks,
             support,
@@ -196,14 +200,25 @@ impl SaveImage {
         &self.support
     }
 
-    /// The exact recognized payload layout, independent of checksum reporting.
+    /// The recognized layout used for slot offsets, including a compatible one.
     pub fn layout_id(&self) -> Option<LayoutId> {
-        LayoutId::recognize(&self.payload)
+        match self.support {
+            LayoutSupport::CompatibleWritable { layout, .. } => Some(layout),
+            _ => LayoutId::recognize(&self.payload),
+        }
     }
 
-    /// True when the layout matches the verified field offsets.
+    /// Diagnostic data for the compatible layout, which is not an exact match.
+    pub fn compatibility_warning(&self) -> Option<LengthMismatch> {
+        match self.support {
+            LayoutSupport::CompatibleWritable { mismatch, .. } => Some(mismatch),
+            _ => None,
+        }
+    }
+
+    /// True for an exact layout or a compatible layout with armor-only edits.
     pub fn is_writable(&self) -> bool {
-        matches!(self.support, LayoutSupport::KnownWritable)
+        !matches!(self.support, LayoutSupport::DecodedReadOnly { .. })
     }
 
     /// Outer CRC32 as stored in the container.
@@ -253,6 +268,11 @@ impl SaveImage {
             }
             if start < PROTECTED_HEADER_LEN {
                 return Err(EncodeError::ProtectedRegion { offset: start });
+            }
+            if self.compatibility_warning().is_some()
+                && !matches!(patch.offset, crate::fields::HEAD | crate::fields::BODY)
+            {
+                return Err(EncodeError::CompatibilityArmorOnly { offset: start });
             }
             if self.payload[start..end] != patch.before {
                 return Err(EncodeError::PatchBeforeMismatch {

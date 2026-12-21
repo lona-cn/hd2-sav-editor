@@ -627,6 +627,91 @@ fn layout_recognition_requires_exact_header_and_length_pairs() {
 }
 
 #[test]
+fn supported_length_mismatches_edit_only_armor_and_keep_both_lengths() {
+    for (name, layout, extra_zero_bytes) in [
+        ("valid_baseline.bin", LayoutId::Observed0106, 4),
+        ("valid_new_baseline.bin", LayoutId::Observed0107, 1),
+    ] {
+        let image = SaveImage::decode(fixture(name)).unwrap();
+        let stored = image.logical_size() as u32;
+        let mut payload = image.payload().to_vec();
+        payload.resize(payload.len() + extra_zero_bytes, 0);
+        let checksum = inner_checksum(&payload);
+        payload[12..16].copy_from_slice(&checksum.to_le_bytes());
+        let raw = pack_payload(&image, payload.clone());
+        let compatible = SaveImage::decode(raw.clone()).unwrap();
+        assert!(compatible.is_writable());
+        assert_eq!(compatible.layout_id(), Some(layout));
+        assert!(LayoutId::recognize(compatible.payload()).is_none());
+        let warning = compatible.compatibility_warning().unwrap();
+        assert_eq!(warning.stored, stored);
+        assert_eq!(warning.logical as usize, payload.len());
+        assert!(warning.checksum_matches_outer_length);
+        assert_eq!(compatible.encode_patches(&[]).unwrap(), raw);
+        assert!(matches!(
+            compatible.encode_patches(&[patch(&compatible, fields::CAPE, 0x261C_4A52)]),
+            Err(EncodeError::CompatibilityArmorOnly { .. })
+        ));
+
+        let output = compatible
+            .encode_patches(&[
+                patch(&compatible, fields::HEAD, 0x261C_4A52),
+                patch(&compatible, fields::BODY, 0x61B3_1723),
+            ])
+            .unwrap();
+        let edited = SaveImage::decode(output.clone()).unwrap();
+        assert_eq!(edited.compatibility_warning(), Some(warning));
+        assert_eq!(&output[0x14..0x24], &raw[0x14..0x24]);
+        payload[fields::HEAD.0..fields::HEAD.0 + 4].copy_from_slice(&0x261C_4A52u32.to_le_bytes());
+        payload[fields::BODY.0..fields::BODY.0 + 4].copy_from_slice(&0x61B3_1723u32.to_le_bytes());
+        let checksum = inner_checksum(&payload);
+        payload[12..16].copy_from_slice(&checksum.to_le_bytes());
+        assert_eq!(edited.payload(), payload);
+        for index in 1..image.compressed_block_lengths().len() {
+            assert_eq!(
+                compressed_block(&output, index),
+                compressed_block(&raw, index)
+            );
+        }
+    }
+}
+
+#[test]
+fn length_mismatch_rejects_failed_checksums_and_unrecognized_shapes() {
+    let image = SaveImage::decode(fixture("valid_baseline.bin")).unwrap();
+    for (unknown_signature, stored, extension, checksum_matches) in [
+        (false, 572_088u32, &[0, 0][..], false),
+        (true, 572_088, &[0, 0][..], true),
+        (false, 16, &[][..], true),
+        (false, 572_084, &[][..], true),
+        (false, u32::MAX, &[][..], true),
+        (false, 572_088, &[0, 1][..], true),
+        (false, 572_084, &[0, 0][..], true),
+    ] {
+        let mut payload = image.payload().to_vec();
+        payload.extend_from_slice(extension);
+        if unknown_signature {
+            payload[0] ^= 1;
+        }
+        payload[8..12].copy_from_slice(&stored.to_le_bytes());
+        let checksum = inner_checksum(&payload) ^ u32::from(!checksum_matches);
+        payload[12..16].copy_from_slice(&checksum.to_le_bytes());
+        let expected_header: [u8; 12] = payload[..12].try_into().unwrap();
+        let expected_length = payload.len();
+        let raw = pack_payload(&image, payload);
+        let error = SaveImage::decode(raw).unwrap_err();
+        assert!(!error.is_transient());
+        let DecodeError::InnerLengthMismatch(diagnostic) = error else {
+            panic!("expected a length diagnostic, got {error:?}");
+        };
+        assert_eq!(diagnostic.stored, stored);
+        assert_eq!(diagnostic.logical as usize, expected_length);
+        assert_eq!(diagnostic.header, expected_header);
+        assert_eq!(diagnostic.checksum_matches_outer_length, checksum_matches);
+    }
+}
+
+#[test]
 fn new_layout_edit_preserves_header_tail_and_untouched_blocks() {
     let raw = fixture("valid_new_baseline.bin");
     let image = SaveImage::decode(raw.clone()).unwrap();
@@ -665,6 +750,11 @@ fn container_for_payload(image: &SaveImage, mut payload: Vec<u8>) -> Vec<u8> {
     payload[8..12].copy_from_slice(&(logical_size as u32).to_le_bytes());
     let checksum = inner_checksum(&payload);
     payload[12..16].copy_from_slice(&checksum.to_le_bytes());
+    pack_payload(image, payload)
+}
+
+fn pack_payload(image: &SaveImage, mut payload: Vec<u8>) -> Vec<u8> {
+    let logical_size = payload.len();
     payload.resize(logical_size.div_ceil(BLOCK_SIZE) * BLOCK_SIZE, 0);
     let mut raw = image.raw()[..0x24].to_vec();
     raw[0x14..0x18].copy_from_slice(&(logical_size as u32).to_le_bytes());

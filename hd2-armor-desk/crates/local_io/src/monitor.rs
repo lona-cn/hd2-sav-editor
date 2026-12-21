@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use loadout_domain::Snapshot;
-use sav_codec::{DecodeError, SaveImage};
+use sav_codec::{DecodeError, LengthMismatch, SaveImage};
 use sha2::{Digest, Sha256};
 
 /// Application ceiling for a save file.
@@ -74,6 +74,7 @@ pub enum MonitorEvent {
     ReadError {
         generation: DocumentGeneration,
         message: String,
+        length_mismatch: Option<LengthMismatch>,
     },
 }
 
@@ -118,6 +119,8 @@ impl StabilityGate {
 pub struct StableReader {
     gate: StabilityGate,
     accepted_digest: Option<String>,
+    /// Republish even the previous good revision if it returns after a length failure.
+    revalidate_accepted: bool,
     identity: Option<PathIdentity>,
     generation: DocumentGeneration,
     /// Invalidates an in-flight poll when the UI reopens or writes this document.
@@ -137,6 +140,7 @@ impl StableReader {
             self.generation = DocumentGeneration(self.generation.0 + 1);
             self.gate.reset();
             self.accepted_digest = None;
+            self.revalidate_accepted = false;
         }
         self.identity = Some(identity.clone());
         self.revision = self.revision.wrapping_add(1);
@@ -183,12 +187,14 @@ impl StableReader {
                 return Some(MonitorEvent::ReadError {
                     generation,
                     message,
+                    length_mismatch: None,
                 });
             }
         };
 
         let digest = sha256_hex(&bytes);
-        if self.accepted_digest.as_deref() == Some(digest.as_str()) {
+        let changed = self.accepted_digest.as_deref() != Some(digest.as_str());
+        if !changed && !self.revalidate_accepted {
             // Same revision we already published: nothing to do.
             return None;
         }
@@ -203,6 +209,7 @@ impl StableReader {
 
         match SaveImage::decode(bytes) {
             Ok(image) => {
+                self.revalidate_accepted = false;
                 self.accepted_digest = Some(digest.clone());
                 let snapshot = Snapshot {
                     raw: image.raw().to_vec(),
@@ -212,6 +219,7 @@ impl StableReader {
                     path: identity.canonical.display().to_string(),
                     writable: image.is_writable(),
                     readonly_reason: image.support().detail().map(str::to_string),
+                    compatibility_warning: image.compatibility_warning(),
                     outer_crc32: image.outer_crc32(),
                     inner_low32: image.inner_low32(),
                 };
@@ -219,7 +227,7 @@ impl StableReader {
                     generation,
                     identity,
                     snapshot: Box::new(snapshot),
-                    changed: true,
+                    changed,
                 })
             }
             Err(error) => {
@@ -234,9 +242,14 @@ impl StableReader {
                 } else {
                     // A non-transient failure is still retried, but it is reported
                     // as an error so the UI can show a persistent state.
+                    let length_mismatch = error.length_mismatch();
+                    if length_mismatch.is_some() {
+                        self.revalidate_accepted = true;
+                    }
                     Some(MonitorEvent::ReadError {
                         generation,
                         message,
+                        length_mismatch,
                     })
                 }
             }
@@ -246,6 +259,14 @@ impl StableReader {
     /// Seed the accepted revision so a freshly opened document is not re-published.
     pub fn seed_accepted(&mut self, digest: impl Into<String>) {
         self.accepted_digest = Some(digest.into());
+        self.revalidate_accepted = false;
+        self.revision = self.revision.wrapping_add(1);
+    }
+
+    /// A manual read also needs the watcher to report the return of a good revision.
+    pub fn revalidate_accepted(&mut self) {
+        self.revalidate_accepted = true;
+        self.gate.reset();
         self.revision = self.revision.wrapping_add(1);
     }
 }

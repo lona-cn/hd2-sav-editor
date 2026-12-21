@@ -21,10 +21,12 @@ pub struct Snapshot {
     pub sha256: String,
     pub captured_at: String,
     pub path: String,
-    /// Whether the verified layout matched, i.e. writes are allowed.
+    /// Whether this exact or compatible layout permits armor writes.
     pub writable: bool,
     /// Reason the layout is read-only, when it is.
     pub readonly_reason: Option<String>,
+    /// A compatible layout was accepted despite differing length fields.
+    pub compatibility_warning: Option<sav_codec::LengthMismatch>,
     pub outer_crc32: u32,
     pub inner_low32: u32,
 }
@@ -438,6 +440,7 @@ mod tests {
             path: "test.sav".into(),
             writable: true,
             readonly_reason: None,
+            compatibility_warning: None,
             outer_crc32: 0,
             inner_low32: 0,
         }

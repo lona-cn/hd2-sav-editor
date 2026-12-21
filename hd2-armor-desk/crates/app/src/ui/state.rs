@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
-use crate::update::UpdateState;
+use crate::update::{UpdateState, CURRENT_RELEASE_TAG};
 use gpui_kit::{AppContext as _, AsyncApp, Context, Task, WeakEntity};
 use loadout_domain::{
     apply_catalog_delta, import_legacy_csv, import_legacy_json, import_v2_json, preview_intent,
@@ -24,7 +24,7 @@ use local_io::{
     save_copy, sha256_hex, BackupEntry, CommitReceipt, CopyReceipt, MonitorEvent, PreparedCommit,
     SaveCandidate, StableReader, Workspace,
 };
-use sav_codec::{SaveImage, MAX_INPUT};
+use sav_codec::{LengthMismatch, SaveImage, MAX_INPUT};
 
 const BUNDLED_CATALOG_JSON: &str = include_str!("../../assets/catalog.v2.json");
 
@@ -204,6 +204,8 @@ pub struct AppState {
     pub reader: StableReader,
     pub watching: bool,
     pub last_disk_revision: Option<String>,
+    /// Canonical target of the active read or length diagnosis, not of a retained draft.
+    pub(crate) restore_target: Option<PathBuf>,
 
     /// One save job at a time.
     pub save_in_flight: bool,
@@ -211,6 +213,8 @@ pub struct AppState {
     pub last_copy: Option<CopyReceipt>,
     /// Result of the last read-back verification, shown in the diagnostics panel.
     pub last_verify_note: Option<String>,
+    /// Diagnostic only: the bytes never became a snapshot or a draft.
+    pub length_mismatch: Option<LengthMismatch>,
     pub show_diagnostics: bool,
     /// GitHub Release update check and package download status.
     pub update_state: UpdateState,
@@ -296,10 +300,12 @@ impl AppState {
             reader: StableReader::default(),
             watching: false,
             last_disk_revision: None,
+            restore_target: None,
             save_in_flight: false,
             last_commit: None,
             last_copy: None,
             last_verify_note: None,
+            length_mismatch: None,
             show_diagnostics: false,
             update_state: UpdateState::Idle,
             watch_task: None,
@@ -330,10 +336,37 @@ impl AppState {
 
     /// Whether a snapshot is loaded and writable.
     pub fn can_write(&self) -> bool {
-        self.snapshot
-            .as_ref()
-            .map(|snap| snap.writable)
-            .unwrap_or(false)
+        self.restore_target.is_some()
+            && self.length_mismatch.is_none()
+            && self.snapshot.as_ref().is_some_and(|snap| snap.writable)
+    }
+
+    /// The shareable report deliberately excludes paths and the rest of the payload.
+    pub fn length_diagnostic_lines(&self) -> Option<[String; 6]> {
+        let diagnostic = self.length_mismatch.or_else(|| {
+            self.snapshot
+                .as_ref()
+                .and_then(|snapshot| snapshot.compatibility_warning)
+        })?;
+        let delta = i64::from(diagnostic.logical) - i64::from(diagnostic.stored);
+        let header: String = diagnostic
+            .header
+            .iter()
+            .map(|byte| format!("{byte:02X}"))
+            .collect();
+        let checksum = if diagnostic.checksum_matches_outer_length {
+            "匹配"
+        } else {
+            "不匹配"
+        };
+        Some([
+            format!("HD2 双甲配置器 {CURRENT_RELEASE_TAG} · 存档长度诊断"),
+            format!("外层逻辑长度：{} 字节", diagnostic.logical),
+            format!("正文头部长度值（0x08）：{}", diagnostic.stored),
+            format!("长度差值（外层减正文头部）：{delta:+} 字节"),
+            format!("解压正文前 12 字节：{header}"),
+            format!("按外层长度计算的内层校验：{checksum}（仅供诊断）"),
+        ])
     }
 
     /// Player-facing label for the current head selection.
@@ -489,6 +522,7 @@ pub enum BackgroundResult {
     OpenFailed {
         generation: u64,
         message: String,
+        length_mismatch: Option<LengthMismatch>,
     },
     ImportPreview(Box<Result<PendingImport, String>>),
     Candidates(Vec<CandidateRow>),
@@ -497,16 +531,18 @@ pub enum BackgroundResult {
 /// Spawn a background read of a save file.
 pub fn spawn_open_save(
     path: PathBuf,
+    canonical_path: PathBuf,
     generation: u64,
     cx: &mut Context<AppState>,
 ) -> Task<BackgroundResult> {
     cx.background_spawn(async move {
-        let bytes = match read_bounded(&path, MAX_INPUT) {
+        let bytes = match read_bounded(&canonical_path, MAX_INPUT) {
             Ok(bytes) => bytes,
             Err(message) => {
                 return BackgroundResult::OpenFailed {
                     generation,
                     message,
+                    length_mismatch: None,
                 }
             }
         };
@@ -521,6 +557,7 @@ pub fn spawn_open_save(
                     path: path.display().to_string(),
                     writable: image.is_writable(),
                     readonly_reason: image.support().detail().map(str::to_string),
+                    compatibility_warning: image.compatibility_warning(),
                     outer_crc32: image.outer_crc32(),
                     inner_low32: image.inner_low32(),
                 };
@@ -533,6 +570,7 @@ pub fn spawn_open_save(
             Err(error) => BackgroundResult::OpenFailed {
                 generation,
                 message: local_io::describe_decode_error(&error),
+                length_mismatch: error.length_mismatch(),
             },
         }
     })
@@ -673,10 +711,19 @@ pub fn handle_monitor_event(state: &mut AppState, event: MonitorEvent, cx: &mut 
     }
     match event {
         MonitorEvent::Snapshot {
-            snapshot, changed, ..
+            identity,
+            snapshot,
+            changed,
+            ..
         } => {
+            state.restore_target = Some(identity.canonical);
+            let recovered = state.length_mismatch.take().is_some();
             state.last_disk_revision = Some(snapshot.sha256.clone());
             if !changed {
+                if recovered {
+                    state.status = StatusLine::info("存档已恢复为上次读取成功的版本");
+                    cx.notify();
+                }
                 return;
             }
             match state.draft.as_mut() {
@@ -696,6 +743,7 @@ pub fn handle_monitor_event(state: &mut AppState, event: MonitorEvent, cx: &mut 
                 }
                 None => {
                     state.snapshot = Some((*snapshot).clone());
+                    state.status = StatusLine::info("已读取最新存档");
                 }
             }
             cx.notify();
@@ -708,10 +756,27 @@ pub fn handle_monitor_event(state: &mut AppState, event: MonitorEvent, cx: &mut 
             state.last_verify_note = Some(note);
             cx.notify();
         }
-        MonitorEvent::ReadError { message, .. } => {
-            let status = StatusLine::error(format!("无法读取存档：{message}"));
-            if state.status == status {
+        MonitorEvent::ReadError {
+            message,
+            length_mismatch,
+            ..
+        } => {
+            let status = StatusLine::error(if length_mismatch.is_some() {
+                format!("{message}；仅可诊断，未打开此版本。")
+            } else {
+                format!("无法读取存档：{message}")
+            });
+            let diagnostic_changed =
+                length_mismatch.is_some() && state.length_mismatch != length_mismatch;
+            if state.status == status && !diagnostic_changed {
                 return;
+            }
+            if diagnostic_changed {
+                state.length_mismatch = length_mismatch;
+                state.restore_target = state
+                    .reader
+                    .identity()
+                    .map(|identity| identity.canonical.clone());
             }
             state.status = status;
             cx.notify();
@@ -766,26 +831,18 @@ pub fn spawn_copy(
     )
 }
 
-/// Prepare a commit (patch, re-encode, re-verify) on the background executor.
+/// Prepare the exact preview revision. A safe commit still checks the live file
+/// before writing, and force-latest still applies the intent to a fresh image.
 pub fn spawn_prepare(
     path: PathBuf,
     snapshot: Snapshot,
-    patches: Vec<sav_codec::FieldPatch>,
     diff: HumanReadableDiff,
     generation: u64,
-    mode: CommitMode,
     cx: &mut Context<AppState>,
 ) -> Task<Result<PreparedCommit, String>> {
     cx.background_spawn(async move {
-        // Risk mode needs the original draft bytes only to freeze the requested
-        // target values. The transaction itself will decode and patch the latest
-        // disk revision. Safe mode keeps its early source-change check.
-        let raw = match mode {
-            CommitMode::Safe => read_bounded(&path, MAX_INPUT)?,
-            CommitMode::ForceLatest => snapshot.raw.clone(),
-        };
-        let image = SaveImage::decode(raw).map_err(|error| error.to_string())?;
-        prepare_commit(&path, &snapshot, &image, &patches, &diff, generation)
+        let image = SaveImage::decode(snapshot.raw.clone()).map_err(|error| error.to_string())?;
+        prepare_commit(&path, &snapshot, &image, &diff.patches, &diff, generation)
             .map_err(|error| error.to_string())
     })
 }
@@ -836,6 +893,7 @@ impl AppState {
                             path: receipt.source_path.display().to_string(),
                             writable: image.is_writable(),
                             readonly_reason: image.support().detail().map(str::to_string),
+                            compatibility_warning: image.compatibility_warning(),
                             outer_crc32: image.outer_crc32(),
                             inner_low32: image.inner_low32(),
                         };
@@ -843,6 +901,7 @@ impl AppState {
                         draft.accept_committed(committed);
                         self.reader.seed_accepted(receipt.output_sha256.clone());
                         self.last_disk_revision = Some(receipt.output_sha256.clone());
+                        self.length_mismatch = None;
                         self.status = StatusLine::info(format!(
                             "{}；备份：{}",
                             receipt.outcome.label(),
@@ -877,11 +936,13 @@ impl AppState {
         }
 
         if receipt.is_verified() {
-            let Some(current_path) = self.snapshot.as_ref().map(|snapshot| &snapshot.path) else {
+            let Some(current_path) = self.restore_target.as_ref() else {
                 self.status = StatusLine::error("恢复完成，但当前文档已关闭".to_string());
                 return;
             };
-            if std::path::Path::new(current_path) != receipt.source_path.as_path() {
+            if current_path != &receipt.source_path
+                && receipt.source_path.canonicalize().ok().as_ref() != Some(current_path)
+            {
                 self.status = StatusLine::error("恢复完成，但当前已打开另一份存档".to_string());
                 return;
             }
@@ -895,11 +956,13 @@ impl AppState {
                         path: receipt.source_path.display().to_string(),
                         writable: image.is_writable(),
                         readonly_reason: image.support().detail().map(str::to_string),
+                        compatibility_warning: image.compatibility_warning(),
                         outer_crc32: image.outer_crc32(),
                         inner_low32: image.inner_low32(),
                     };
                     self.reader.seed_accepted(snapshot.sha256.clone());
                     self.last_disk_revision = Some(snapshot.sha256.clone());
+                    self.length_mismatch = None;
                     self.draft = Some(Draft::new(snapshot.clone()));
                     self.snapshot = Some(snapshot);
                     self.status = StatusLine::info(format!(
