@@ -242,6 +242,7 @@ const RECOMMENDATIONS: &[(&str, &str, u32, u32)] = &[
 ];
 
 pub struct WorkspaceView {
+    artwork: super::artwork::Artwork,
     state: Entity<AppState>,
     search_input: Entity<InputState>,
     preset_name_input: Entity<InputState>,
@@ -432,6 +433,7 @@ impl WorkspaceView {
         }
 
         WorkspaceView {
+            artwork: super::artwork::Artwork::index(state.read(cx).workspace.root()),
             state,
             search_input,
             preset_name_input,
@@ -2523,6 +2525,7 @@ impl WorkspaceView {
             .border_b_1()
             .border_color(rgb(CARD_BORDER))
             .bg(rgb(if selected { ACCENT_DIM } else { BG }))
+            .children(self.artwork.thumbnail(&key, &display_name(item)))
             .child(
                 div()
                     .id(SharedString::from(format!("item-details-{key}")))

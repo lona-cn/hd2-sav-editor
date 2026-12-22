@@ -1081,6 +1081,32 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_16_local_preview_is_keyed_and_never_equips(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let images = env.root().join("armor_images");
+    std::fs::create_dir_all(&images).unwrap();
+    std::fs::write(images.join("armor-0xD3461392.png"), b"broken").unwrap();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    let search = |cx: &mut VisualTestContext, query: &str| {
+        cx.update(|_, cx| {
+            view.read(cx).state().clone().update(cx, |s, cx| {
+                s.head_query = query.into();
+                cx.notify();
+            })
+        })
+    };
+    search(&mut cx, "0xD3461392");
+    click(&mut cx, "thumb-armor:0xD3461392");
+    click(&mut cx, "close-preview");
+    cx.update(|_, cx| assert!(!view.read(cx).state().read(cx).is_dirty()));
+    search(&mut cx, "0x1D60FC90");
+    render(&mut cx);
+    assert!(cx.debug_bounds("thumb-armor:0xD3461392").is_none());
+    click(&mut cx, "pick-armor:0x1D60FC90");
+}
+
+#[gpui_kit::test]
 fn issue_15_compare_without_equipping(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

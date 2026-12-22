@@ -1,5 +1,6 @@
 //! UI layer.
 
+mod artwork;
 pub mod state;
 pub mod workspace;
 

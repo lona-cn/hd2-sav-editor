@@ -193,6 +193,8 @@ Windows x64 ZIP 发布包及对应的 SHA-256 校验文件。
 
 ## 装备库与目录导入
 
+要预览外观，可将自己的截图放入 `workspace/armor_images`，例如 `armor-0xD3461392.png`，重启后点击缩略图查看大图。详见[本地图片命名与护甲数据来源](hd2-armor-desk/docs/ARMOR_DATA.md)。
+
 程序自带装备目录，通常可以直接搜索使用。如果缺少某件装备，可从“更多工具 → 导入装备目录”导入：
 
 - 旧工具导出的 `catalog.json`；
