@@ -2899,6 +2899,15 @@ impl Render for WorkspaceView {
                             .child(self.render_slot_card(TargetSlot::Head, cx))
                             .child(self.render_slot_card(TargetSlot::Body, cx)),
                     )
+                    .when_some(self.state.read(cx).shared_passives(), |this, names| {
+                        this.child(
+                            div()
+                                .debug_selector(|| "shared-passive".into())
+                                .text_sm()
+                                .text_color(rgb(ACCENT))
+                                .child(format!("共同被动：{names}，是否叠加尚未验证。")),
+                        )
+                    })
                     .when(self.show_presets, |this| {
                         this.child(self.render_presets(cx))
                     })

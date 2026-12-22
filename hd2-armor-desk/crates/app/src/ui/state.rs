@@ -402,6 +402,29 @@ impl AppState {
         self.item_by_id(id, Some(ItemType::Armor))
     }
 
+    pub fn shared_passives(&self) -> Option<String> {
+        let head = self.slot_item(TargetSlot::Head)?;
+        let body = self.slot_item(TargetSlot::Body)?;
+        if head.item_type != ItemType::Armor || body.item_type != ItemType::Armor {
+            return None;
+        }
+        let common = head
+            .metadata
+            .passive_tags
+            .iter()
+            .map(|tag| tag.trim())
+            .filter(|tag| {
+                !tag.is_empty()
+                    && body
+                        .metadata
+                        .passive_tags
+                        .iter()
+                        .any(|other| tag.eq_ignore_ascii_case(other.trim()))
+            })
+            .collect::<Vec<_>>();
+        (!common.is_empty()).then(|| common.join("、"))
+    }
+
     fn slot_label(&self, slot: TargetSlot) -> String {
         let (intent, disk_id, prefer) = match slot {
             TargetSlot::Head => (

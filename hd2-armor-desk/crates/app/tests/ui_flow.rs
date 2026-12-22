@@ -249,6 +249,21 @@ fn issue_3_collected_body_armor_can_be_selected_for_the_head_slot(cx: &mut TestA
 }
 
 #[gpui_kit::test]
+fn issue_4_warns_only_while_passives_overlap(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    render(&mut cx);
+    assert!(cx.debug_bounds("shared-passive").is_none());
+    click(&mut cx, "action-copy-body-id-to-head");
+    render(&mut cx);
+    assert!(cx.debug_bounds("shared-passive").is_some());
+    click(&mut cx, "action-undo");
+    render(&mut cx);
+    assert!(cx.debug_bounds("shared-passive").is_none());
+}
+
+#[gpui_kit::test]
 fn body_id_copy_sets_unrecorded_body_id_as_head(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
