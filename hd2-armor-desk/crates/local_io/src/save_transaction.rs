@@ -50,9 +50,9 @@ impl CommitOutcome {
     /// Player-facing wording. Never stronger than the evidence.
     pub fn label(&self) -> &'static str {
         match self {
-            CommitOutcome::CommittedVerified => "已保存到磁盘（回读一致）",
-            CommitOutcome::RejectedBeforeWrite => "未写入：前置检查未通过",
-            CommitOutcome::CommittedButSuperseded => "已写入，但随后检测到外部更新",
+            CommitOutcome::CommittedVerified => "已保存并核对存档",
+            CommitOutcome::RejectedBeforeWrite => "存档已变化，未保存",
+            CommitOutcome::CommittedButSuperseded => "已保存，但存档随后又被修改",
             CommitOutcome::Indeterminate => "保存结果无法确认，请检查备份",
         }
     }
@@ -125,25 +125,25 @@ pub struct PreparedCommit {
 /// Why a transaction could not proceed.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum CommitError {
-    #[error("源文件与草稿版本不一致，未保存；请重新读取后再编辑")]
+    #[error("存档已变化，未保存。请重新打开存档")]
     SourceChanged,
     #[error("目标文件已存在：{0}")]
     TargetExists(String),
-    #[error("导出目标与源文件是同一个文件，已拒绝")]
+    #[error("副本不能覆盖原存档，请另选文件名")]
     TargetIsSource,
-    #[error("生成结果未通过复核：{0}")]
+    #[error("存档校验失败：{0}")]
     OutputInvalid(String),
-    #[error("备份失败，未触碰源文件：{0}")]
+    #[error("备份失败，原存档未改动：{0}")]
     BackupFailed(String),
     #[error("写入失败：{0}")]
     WriteFailed(String),
     #[error("读取源文件失败：{0}")]
     ReadFailed(String),
-    #[error("另一个保存任务正在进行中")]
+    #[error("正在保存，请稍候")]
     Busy,
-    #[error("此存档布局未经核验，不能写入")]
+    #[error("不支持修改此格式的存档")]
     LayoutNotWritable,
-    #[error("最新存档长度不一致；请重新打开，确认后备份并写回")]
+    #[error("最新存档长度异常，请重新打开存档后再保存")]
     CompatibilityRequiresReview,
 }
 
@@ -330,7 +330,7 @@ pub fn commit_to_source(
         return Ok(rejected(
             prepared,
             &current_sha,
-            "源文件内容与草稿基线不一致",
+            "存档与打开时不同",
         ));
     }
 
@@ -540,9 +540,9 @@ pub fn commit_to_source_force_latest(
     let mut receipt = commit_to_source(&rebased, backup_root)?;
     if receipt.is_verified() {
         receipt.detail = if rebased_from_newer_source {
-            "已在最新磁盘内容上重新应用护甲选择；风险写入回读一致".into()
+            "已将所选装备保存到最新存档并核对".into()
         } else {
-            "风险写入回读一致".into()
+            "已核对最新存档".into()
         };
     }
     Ok(receipt)

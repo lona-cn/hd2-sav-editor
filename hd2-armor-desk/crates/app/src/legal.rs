@@ -2,10 +2,10 @@
 
 use std::io;
 
-pub const NOTICE_TITLE: &str = "使用前必须了解：法律与数据风险";
-pub const NOTICE_INTRO: &str = "本项目是非官方同人工具，与 Arrowhead Game Studios、Sony Interactive Entertainment、Valve 或 HELLDIVERS 2 的其他权利方没有隶属、授权或背书关系。";
-pub const NOTICE_SAVE_RISK: &str = "修改游戏存档可能违反游戏最终用户许可协议、服务条款、平台规则或你所在地区的法律，并可能导致存档损坏、云存档冲突、游戏异常、功能失效、账号限制或封禁。你有责任在使用前自行确认适用规则并保留可靠备份。";
-pub const NOTICE_RESPONSIBILITY: &str = "使用本工具产生的法律风险、账号风险、数据损失及其他后果均由用户自行承担。本项目作者和贡献者不保证工具适合任何特定用途，也不对直接或间接损失负责。本段不是法律意见。";
+pub const NOTICE_TITLE: &str = "修改存档前请先备份";
+pub const NOTICE_INTRO: &str = "本工具由玩家制作，不隶属于 Arrowhead Game Studios、Sony Interactive Entertainment、Valve 或其他 HELLDIVERS 2 权利方，也未获其授权或认可。";
+pub const NOTICE_SAVE_RISK: &str = "修改存档可能违反游戏协议、平台规则或当地法律，导致存档损坏、云同步冲突、游戏异常或账号受限、封禁。使用前请先确认相关规则。";
+pub const NOTICE_RESPONSIBILITY: &str = "使用后果由你承担。作者和贡献者不保证工具适合特定用途，也不对直接或间接损失负责。以上内容不是法律意见。";
 
 const REGISTRY_SUBKEY: &str = "Software\\lona-cn\\HD2ArmorDesk";
 const REGISTRY_VALUE: &str = "LegalRiskAcknowledgedVersion";

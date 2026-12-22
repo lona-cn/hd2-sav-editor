@@ -251,10 +251,10 @@ impl AppState {
                     } else {
                         Some(match workspace.save_catalog(&catalog) {
                             Ok(()) => StatusLine::info(format!(
-                                "已更新目录：新增 {added} 件护甲，确认 {promoted} 件装备分类，更新 {enriched} 件护甲资料"
+                                "装备库已更新：新增 {added} 件护甲，确认 {promoted} 件装备分类，更新 {enriched} 件护甲资料"
                             )),
                             Err(error) => StatusLine::error(format!(
-                                "目录已在本次运行中更新，但无法保存：{error}"
+                                "装备库已更新，但未保存：{error}"
                             )),
                         })
                     };
@@ -263,18 +263,18 @@ impl AppState {
                 Err(error) => (
                     Catalog::default(),
                     Some(StatusLine::error(format!(
-                        "已有目录无法读取，未使用内置目录覆盖：{error}"
+                        "无法读取装备目录，原文件未改动：{error}"
                     ))),
                 ),
             }
         } else {
             let status = match workspace.save_catalog(&bundled_catalog) {
                 Ok(()) => StatusLine::info(format!(
-                    "已初始化内置目录：{} 件物品",
+                    "已加载 {} 件内置装备",
                     bundled_catalog.len()
                 )),
                 Err(error) => {
-                    StatusLine::error(format!("已加载内置目录，但无法保存到软件目录：{error}"))
+                    StatusLine::error(format!("已加载内置装备，但无法保存装备目录：{error}"))
                 }
             };
             (bundled_catalog, Some(status))
@@ -294,9 +294,9 @@ impl AppState {
             .or(catalog_status)
             .unwrap_or_else(|| {
                 StatusLine::info(if catalog.is_empty() {
-                    "目录为空：可点击“导入目录”选择 catalog.json、v2 JSON 或 CSV".to_string()
+                    "装备库为空，请选择“导入装备目录”".to_string()
                 } else {
-                    format!("已载入 {} 件物品", catalog.len())
+                    format!("已加载 {} 件装备", catalog.len())
                 })
             });
 
@@ -452,7 +452,7 @@ impl AppState {
         let head = self
             .slot_item(TargetSlot::Head)
             .filter(|item| player_usable(item) && slot_accepts(TargetSlot::Body, item.item_type))
-            .ok_or("请先为头部选择可用于身体的护甲")?;
+            .ok_or("互换前，请先为头部选择身体护甲")?;
         let body = self
             .slot_item(TargetSlot::Body)
             .filter(|item| player_usable(item) && slot_accepts(TargetSlot::Head, item.item_type))
@@ -773,14 +773,14 @@ pub fn spawn_import_catalog(
                     Ok(preview) => preview,
                     Err(v2_error) => import_legacy_json(&bytes, &file_name).map_err(|legacy_error| {
                         format!(
-                            "既不是有效的 v2 目录（{v2_error}），也不是旧工具 JSON（{legacy_error}）"
+                            "无法识别装备目录：{v2_error}；旧版格式：{legacy_error}"
                         )
                     })?,
                 }
             } else if is_csv {
                 import_legacy_csv(&bytes, &file_name)?
             } else {
-                return Err("只支持 .json 或 .csv 目录文件".to_string());
+                return Err("请选择 JSON 或 CSV 装备目录".to_string());
             };
 
             // Keep the user's original file, untouched, in the workspace.
@@ -901,7 +901,7 @@ pub fn handle_monitor_event(state: &mut AppState, event: MonitorEvent, cx: &mut 
                     // A dirty draft must never be silently rebased.
                     draft.mark_conflict(snapshot.as_ref(), local_io::now_stamp());
                     state.status = StatusLine::error(
-                        "存档已被其他程序修改。你的选择已保留，可另存副本或确认后写入最新存档"
+                        "存档已被其他程序修改，已保留你的装备选择"
                             .to_string(),
                     );
                 }
@@ -932,7 +932,7 @@ pub fn handle_monitor_event(state: &mut AppState, event: MonitorEvent, cx: &mut 
             ..
         } => {
             let status = StatusLine::error(if length_mismatch.is_some() {
-                format!("{message}；仅可诊断，未打开此版本。")
+                format!("{message}；无法打开此版本，可查看诊断信息。")
             } else {
                 format!("无法读取存档：{message}")
             });
@@ -1043,11 +1043,11 @@ impl AppState {
 
         if receipt.is_verified() {
             let Some(current_path) = self.snapshot.as_ref().map(|snapshot| &snapshot.path) else {
-                self.status = StatusLine::error("写回完成，但当前文档已关闭".to_string());
+                self.status = StatusLine::error("保存操作已结束，原存档已关闭".to_string());
                 return;
             };
             if std::path::Path::new(current_path) != receipt.source_path.as_path() {
-                self.status = StatusLine::error("写回完成，但当前已打开另一份存档".to_string());
+                self.status = StatusLine::error("保存操作已结束，已切换到其他存档".to_string());
                 return;
             }
             match verified_receipt_image(&receipt) {
@@ -1084,7 +1084,7 @@ impl AppState {
                     }
                 }
                 Err(message) => {
-                    self.status = StatusLine::error(format!("无法读取写回后的存档：{message}"));
+                    self.status = StatusLine::error(format!("无法读取保存后的存档：{message}"));
                 }
             }
         } else {
@@ -1107,13 +1107,13 @@ impl AppState {
 
         if receipt.is_verified() {
             let Some(current_path) = self.restore_target.as_ref() else {
-                self.status = StatusLine::error("恢复完成，但当前文档已关闭".to_string());
+                self.status = StatusLine::error("恢复操作已结束，原存档已关闭".to_string());
                 return;
             };
             if current_path != &receipt.source_path
                 && receipt.source_path.canonicalize().ok().as_ref() != Some(current_path)
             {
-                self.status = StatusLine::error("恢复完成，但当前已打开另一份存档".to_string());
+                self.status = StatusLine::error("恢复操作已结束，已切换到其他存档".to_string());
                 return;
             }
             match verified_receipt_image(&receipt) {
@@ -1159,7 +1159,7 @@ impl AppState {
     /// Record a save-as receipt. The source is untouched, so nothing else changes.
     pub fn record_copy(&mut self, receipt: CopyReceipt) {
         self.status = StatusLine::info(format!(
-            "已另存到 {}（{}）；源文件未改动",
+            "副本已保存到 {}（{}）",
             receipt.target_path.display(),
             format_bytes(receipt.bytes_written)
         ));
@@ -1197,16 +1197,16 @@ pub fn slot_accepts(slot: TargetSlot, item_type: ItemType) -> bool {
 /// Human-readable description of why a type cannot go in a slot.
 pub fn slot_rejection(slot: TargetSlot, item_type: ItemType) -> String {
     match (slot, item_type) {
-        (TargetSlot::Head, ItemType::Cape) => "披风不能放入头部槽位".into(),
-        (TargetSlot::Head, ItemType::PrimaryWeapon) => "主要武器不能放入头部槽位".into(),
-        (TargetSlot::Head, ItemType::SecondaryWeapon) => "副武器不能放入头部槽位".into(),
-        (TargetSlot::Head, ItemType::Unknown) => "目录未提供可用装备类型，不能放入头部槽位".into(),
-        (TargetSlot::Body, ItemType::Helmet) => "头盔不能放入身体槽位".into(),
-        (TargetSlot::Body, ItemType::PrimaryWeapon) => "主要武器不能放入身体槽位".into(),
-        (TargetSlot::Body, ItemType::SecondaryWeapon) => "副武器不能放入身体槽位".into(),
-        (TargetSlot::Body, ItemType::Cape) => "披风不能放入身体槽位".into(),
-        (TargetSlot::Body, ItemType::Unknown) => "目录未提供可用装备类型，不能放入身体槽位".into(),
-        _ => "该类型不能放入此槽位".into(),
+        (TargetSlot::Head, ItemType::Cape) => "披风不能用于头部".into(),
+        (TargetSlot::Head, ItemType::PrimaryWeapon) => "主要武器不能用于头部".into(),
+        (TargetSlot::Head, ItemType::SecondaryWeapon) => "副武器不能用于头部".into(),
+        (TargetSlot::Head, ItemType::Unknown) => "装备类型未知，头部无法使用".into(),
+        (TargetSlot::Body, ItemType::Helmet) => "头盔不能用于身体".into(),
+        (TargetSlot::Body, ItemType::PrimaryWeapon) => "主要武器不能用于身体".into(),
+        (TargetSlot::Body, ItemType::SecondaryWeapon) => "副武器不能用于身体".into(),
+        (TargetSlot::Body, ItemType::Cape) => "披风不能用于身体".into(),
+        (TargetSlot::Body, ItemType::Unknown) => "装备类型未知，身体无法使用".into(),
+        _ => "此装备不能用于当前部位".into(),
     }
 }
 

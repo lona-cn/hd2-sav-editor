@@ -47,7 +47,7 @@ pub fn decode(code: &str, catalog: &Catalog) -> Result<LoadoutIntent, &'static s
         return Err("分享码已损坏，请重新复制");
     }
     let mut slot = |target| {
-        let field = parts.next().ok_or("缺少槽位")?;
+        let field = parts.next().ok_or("分享码不完整，请重新复制")?;
         if field == "-" {
             return Ok(SlotIntent::Keep);
         }
@@ -66,7 +66,7 @@ pub fn decode(code: &str, catalog: &Catalog) -> Result<LoadoutIntent, &'static s
         let item = catalog
             .get_typed(id, kind)
             .filter(|item| player_usable(item))
-            .ok_or("当前目录中缺少分享码指定的可用装备")?;
+            .ok_or("分享码中的装备在装备库中不可用")?;
         Ok(SlotIntent::Set {
             item: AppState::item_ref(item),
         })

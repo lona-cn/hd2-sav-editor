@@ -128,10 +128,10 @@ pub fn open(state: &AppState, window: &mut Window, cx: &mut App) {
         let editing = form.editing.get();
         let mut dialog = dialog
             .width(px(630.))
-            .title("个人实测记录")
+            .title("实测记录")
             .child(summary.clone());
         if deleting {
-            dialog = dialog.child("确认删除刚才选中的实测记录？关闭窗口可取消。");
+            dialog = dialog.child("删除这条实测记录？");
         } else {
             dialog = dialog
                 .child(

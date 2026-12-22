@@ -261,18 +261,18 @@ impl PresetResolution {
         let mut out = Vec::new();
         if !self.missing.is_empty() {
             out.push(format!(
-                "{} 个预设引用的护甲不在当前目录中，仍保留其 ID 与名称快照",
+                "装备库中缺少 {} 件装备，已保留原名称和 ID",
                 self.missing.len()
             ));
         }
         if !self.retyped.is_empty() {
             out.push(format!(
-                "{} 个护甲在当前目录中的类型与预设不同，请重新映射后再应用",
+                "{} 件装备的类型已变，请重新选择装备",
                 self.retyped.len()
             ));
         }
         if self.repeats_same_item {
-            out.push("同一护甲同时用于头部与身体；被动是否重复叠加未知".into());
+            out.push("头部和身体使用同一件护甲，被动能否叠加仍未知".into());
         }
         out
     }

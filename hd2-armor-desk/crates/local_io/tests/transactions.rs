@@ -328,7 +328,7 @@ fn force_latest_preserves_an_external_body_change_while_applying_the_head() {
     assert_eq!(receipt.outcome, CommitOutcome::CommittedVerified);
     assert_eq!(receipt.before_sha256, external_sha);
     assert!(
-        receipt.detail.contains("最新磁盘内容"),
+        receipt.detail.contains("保存到最新存档"),
         "receipt must disclose the rebase: {}",
         receipt.detail
     );

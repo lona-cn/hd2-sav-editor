@@ -51,7 +51,7 @@ const DANGER: u32 = 0xF06B67;
 const DANGER_DIM: u32 = 0x321B1E;
 const OK: u32 = 0x65D49A;
 const INFO: u32 = 0x74BED0;
-const LENGTH_COMPATIBILITY_NOTICE: &str = "这份存档的两个长度值不同。工具会保留原长度，只改所选护甲槽并更新校验值；游戏能否接受修改尚未验证。";
+const LENGTH_COMPATIBILITY_NOTICE: &str = "存档长度异常。保存时会保留原长度，游戏可能无法读取修改后的存档。";
 
 type LegalAcknowledgementWriter = fn() -> std::io::Result<()>;
 
@@ -243,6 +243,7 @@ pub struct WorkspaceView {
     artwork: super::artwork::Artwork,
     state: Entity<AppState>,
     search_input: Entity<InputState>,
+    qq_feedback: Option<gpui_kit::Task<()>>,
     preset_name_input: Entity<InputState>,
     browser_list: ListState,
     browser_entries: Vec<BrowserRow>,
@@ -282,9 +283,9 @@ fn begin_commit(
         }
         state.save_in_flight = true;
         state.status = StatusLine::info(match mode {
-            CommitMode::Safe => "正在校验安全写回内容…".to_string(),
+            CommitMode::Safe => "正在检查存档…".to_string(),
             CommitMode::ForceLatest => {
-                "正在准备风险写入，将基于最新磁盘内容重新应用护甲选择…".to_string()
+                "正在读取最新存档…".to_string()
             }
         });
         cx.notify();
@@ -308,10 +309,10 @@ fn begin_commit(
                         let backups = state.workspace.backups_dir();
                         state.status = StatusLine::info(match mode {
                             CommitMode::Safe => {
-                                format!("正在安全写回 {}（已生成独立备份）", source.display())
+                                format!("正在保存：{}", source.display())
                             }
                             CommitMode::ForceLatest => format!(
-                                "正在风险写入 {}（基于最新内容并生成独立备份）",
+                                "正在保存到最新存档：{}",
                                 source.display()
                             ),
                         });
@@ -334,10 +335,10 @@ fn begin_commit(
                                         state.status = StatusLine::error(message.clone());
                                     }
                                 });
-                                format!("写回失败：{message}")
+                                format!("保存失败：{message}")
                             }
                         },
-                        None => "文档已切换，已取消旧文档的写回".to_string(),
+                        None => "已切换存档，原存档未保存".to_string(),
                     }
                 }
                 Err(message) => {
@@ -347,7 +348,7 @@ fn begin_commit(
                             state.status = StatusLine::error(message.clone());
                         }
                     });
-                    format!("准备写入失败：{message}")
+                    format!("无法生成存档：{message}")
                 }
             };
             let _ = window_cx.update(|window, cx| {
@@ -393,7 +394,7 @@ impl WorkspaceView {
     ) -> Self {
         let state = cx.new(|_| AppState::new());
         let search_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索护甲名称、功能或 ID"));
+            cx.new(|cx| InputState::new(window, cx).placeholder("搜索装备名称、被动或 ID"));
         let preset_name_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("预设名称，例如：双甲 · 蹂躏者"));
 
@@ -434,6 +435,7 @@ impl WorkspaceView {
             artwork: super::artwork::Artwork::index(state.read(cx).workspace.root()),
             state,
             search_input,
+            qq_feedback: None,
             preset_name_input,
             browser_list: ListState::new(0, ListAlignment::Top, px(80.0)),
             browser_entries: Vec::new(),
@@ -506,7 +508,7 @@ impl WorkspaceView {
             }
             if state.save_in_flight || state.is_dirty() {
                 state.status =
-                    StatusLine::error("请先完成写回并保存或放弃未保存修改，再安装更新".to_string());
+                    StatusLine::error("请先保存或撤销改动，再安装更新".to_string());
                 cx.notify();
                 return false;
             }
@@ -559,9 +561,9 @@ impl WorkspaceView {
                     Ok(receipt) => {
                         let can_install = !state.save_in_flight && !state.is_dirty();
                         state.status = StatusLine::info(if can_install {
-                            "下载和 SHA-256 校验完成，正在准备安装…".to_string()
+                            "下载完成，正在准备安装…".to_string()
                         } else {
-                            "下载完成。请先保存或放弃未保存修改，再安装并重启".to_string()
+                            "下载完成，请先保存或撤销改动".to_string()
                         });
                         state.update_state =
                             UpdateState::Downloaded(release.clone(), receipt.clone());
@@ -592,7 +594,7 @@ impl WorkspaceView {
         let should_start = self.state.update(cx, |state, cx| {
             if state.save_in_flight || state.is_dirty() {
                 state.status = StatusLine::error(
-                    "更新包已下载；请先完成写回并保存或放弃未保存修改".to_string(),
+                    "下载完成，请先保存或撤销改动".to_string(),
                 );
                 cx.notify();
                 return false;
@@ -605,7 +607,7 @@ impl WorkspaceView {
             if !matches_download {
                 return false;
             }
-            state.status = StatusLine::info("正在准备更新程序，完成后将自动重启…".to_string());
+            state.status = StatusLine::info("正在安装更新，完成后将自动重启…".to_string());
             state.update_state = UpdateState::Installing(release.clone());
             cx.notify();
             true
@@ -649,7 +651,7 @@ impl WorkspaceView {
         let request = self.state.update(cx, |state, cx| {
             if state.save_in_flight {
                 state.status =
-                    StatusLine::error("保存或恢复正在进行，完成前不能切换存档".to_string());
+                    StatusLine::error("请等保存或恢复完成后再切换存档".to_string());
                 cx.notify();
                 return None;
             }
@@ -761,7 +763,7 @@ impl WorkspaceView {
                         state.reader.revalidate_accepted();
                     }
                     state.status = StatusLine::error(if length_mismatch.is_some() {
-                        format!("{message}；仅可诊断，未打开此版本。")
+                        format!("{message}；无法打开此版本，可查看诊断信息。")
                     } else {
                         message
                     });
@@ -772,7 +774,7 @@ impl WorkspaceView {
                         let issues = pending.preview.issues.len();
                         state.pending_import = Some(pending);
                         state.status = StatusLine::info(format!(
-                            "目录预览：{count} 项可用，{issues} 条记录需注意"
+                            "装备目录：{count} 项可用，{issues} 条提示"
                         ));
                     }
                     Err(message) => state.status = StatusLine::error(message),
@@ -780,11 +782,11 @@ impl WorkspaceView {
                 BackgroundResult::Candidates(rows) => {
                     if rows.is_empty() {
                         state.status = StatusLine::info(
-                            "未在 Steam userdata 目录发现存档；请手动选择 testament_new.sav"
+                            "未找到 Steam 存档，请手动选择 testament_new.sav"
                                 .to_string(),
                         );
                     } else {
-                        state.status = StatusLine::info(format!("发现 {} 个候选存档", rows.len()));
+                        state.status = StatusLine::info(format!("找到 {} 个存档", rows.len()));
                     }
                     state.candidates = rows;
                 }
@@ -805,7 +807,7 @@ impl WorkspaceView {
             let slot = state.target_slot;
             if !player_usable(&item) {
                 state.status = StatusLine::error(format!(
-                    "“{}”缺少可用的装备类型，无法写入",
+                    "“{}”的装备类型未知，无法选择",
                     display_name(&item)
                 ));
                 cx.notify();
@@ -819,7 +821,7 @@ impl WorkspaceView {
             let item_ref = AppState::item_ref(&item);
             let label = format!("选择 {}", item_ref.label());
             let Some(draft) = state.draft.as_mut() else {
-                state.status = StatusLine::error("请先打开一个存档".to_string());
+                state.status = StatusLine::error("请先打开存档".to_string());
                 cx.notify();
                 return;
             };
@@ -833,7 +835,7 @@ impl WorkspaceView {
                     }
                 }
             }
-            state.status = StatusLine::info("选择已更新，查看下方改动预览".to_string());
+            state.status = StatusLine::info("已选择装备".to_string());
             state.refresh_diff();
             state.record_choice(key);
             cx.notify();
@@ -843,12 +845,12 @@ impl WorkspaceView {
     fn copy_body_id_to_head(&mut self, cx: &mut Context<Self>) {
         self.state.update(cx, |state, cx| {
             let Some(body_id) = state.current_body_id() else {
-                state.status = StatusLine::error("当前没有可复制的身体护甲 ID".to_string());
+                state.status = StatusLine::error("没有可用的身体护甲".to_string());
                 cx.notify();
                 return;
             };
             let Some(draft) = state.draft.as_mut() else {
-                state.status = StatusLine::error("请先打开一个存档".to_string());
+                state.status = StatusLine::error("请先打开存档".to_string());
                 cx.notify();
                 return;
             };
@@ -857,11 +859,11 @@ impl WorkspaceView {
                 item_key: format!("{}:0x{body_id:08X}", ItemType::Armor.key_prefix()),
                 id_u32: body_id,
                 item_type: ItemType::Armor,
-                label_snapshot: format!("身体护甲 ID · 0x{body_id:08X}"),
+                label_snapshot: format!("身体护甲 · 0x{body_id:08X}"),
             };
             draft.set_head(item, format!("复制身体护甲 0x{body_id:08X} 到头部"));
             state.status =
-                StatusLine::info(format!("已将身体护甲 ID 0x{body_id:08X} 设为头部目标"));
+                StatusLine::info(format!("头部已选用身体护甲 0x{body_id:08X}"));
             state.refresh_diff();
             cx.notify();
         });
@@ -880,23 +882,25 @@ impl WorkspaceView {
                 || state.save_in_flight
                 || (state.body_locked() && preset.body.target_id().is_some())
             {
-                state.status = StatusLine::error(if state.body_locked() {
-                    "请先解锁身体，再应用双甲预设"
+                state.status = StatusLine::error(if state.save_in_flight {
+                    "正在保存，请稍候"
+                } else if !state.can_write() {
+                    "请先打开可编辑的存档"
                 } else {
-                    "请打开可编辑的存档并等待保存完成"
+                    "请先解锁身体，再应用预设"
                 });
                 cx.notify();
                 return;
             }
             let Some(draft) = state.draft.as_mut() else {
-                state.status = StatusLine::error("请先打开一个存档".to_string());
+                state.status = StatusLine::error("请先打开存档".to_string());
                 cx.notify();
                 return;
             };
             let resolution = loadout_domain::resolve_preset(&preset, &state.catalog);
             if !resolution.is_applicable() {
                 state.status = StatusLine::error(format!(
-                    "预设与当前目录冲突，未应用：{}",
+                    "未应用预设：{}",
                     resolution.warnings().join("；")
                 ));
                 cx.notify();
@@ -926,7 +930,7 @@ impl WorkspaceView {
             match apply_import(state, &pending) {
                 Ok(added) => {
                     state.status = StatusLine::info(format!(
-                        "已导入目录：新增 {added} 项，共 {} 项",
+                        "已导入装备目录：新增 {added} 项，共 {} 项",
                         state.catalog.len()
                     ));
                     state.pending_import = None;
@@ -963,7 +967,7 @@ impl WorkspaceView {
                                 .text_color(rgb(DANGER))
                                 .text_xs()
                                 .font_semibold()
-                                .child("首次启动确认"),
+                                .child("首次使用"),
                         )
                         .child(NOTICE_TITLE),
                 )
@@ -973,28 +977,16 @@ impl WorkspaceView {
                 .close_button(false)
                 .overlay_closable(false)
                 .keyboard(false)
-                .child(
-                    div()
-                        .px_4()
-                        .py_3()
-                        .rounded_md()
-                        .bg(rgb(ACCENT_DIM))
-                        .border_1()
-                        .border_color(rgb(ACCENT))
-                        .text_sm()
-                        .text_color(rgb(TEXT))
-                        .child("继续前请完整阅读。只有下方确认按钮可以关闭此窗口。"),
-                )
-                .child(legal_notice_section("01", "非官方关系", NOTICE_INTRO, INFO))
+                .child(legal_notice_section("01", "非官方工具", NOTICE_INTRO, INFO))
                 .child(legal_notice_section(
                     "02",
-                    "修改存档的规则与数据风险",
+                    "存档和账号风险",
                     NOTICE_SAVE_RISK,
                     ACCENT,
                 ))
                 .child(legal_notice_section(
                     "03",
-                    "责任与法律意见声明",
+                    "使用责任",
                     NOTICE_RESPONSIBILITY,
                     DANGER,
                 ));
@@ -1007,9 +999,7 @@ impl WorkspaceView {
                         .bg(rgb(DANGER_DIM))
                         .text_sm()
                         .text_color(rgb(DANGER))
-                        .child(format!(
-                            "{error}。本次仍需确认；仅在确认记录成功写入后才能继续。"
-                        )),
+                        .child(format!("{error}。请重新确认。")),
                 );
             }
 
@@ -1018,7 +1008,7 @@ impl WorkspaceView {
                     DialogAction::new().child(
                         Button::new("legal-risk-acknowledge")
                             .debug_selector(|| "legal-risk-acknowledge".into())
-                            .label("我已查看并了解上述法律与数据风险")
+                            .label("我已了解风险，继续")
                             .primary()
                             .on_click(move |_, window, cx| match acknowledge() {
                                 Ok(()) => {
@@ -1034,7 +1024,7 @@ impl WorkspaceView {
                                 Err(error) => {
                                     window.push_notification(
                                         Notification::new().message(format!(
-                                            "无法保存确认记录，尚未允许继续：{error}"
+                                            "无法保存确认记录：{error}"
                                         )),
                                         cx,
                                     );
@@ -1061,7 +1051,7 @@ impl WorkspaceView {
             let mut dialog = dialog
                 .title("打开存档")
                 .width(px(620.0))
-                .child("选择找到的 Steam 存档，或手动浏览文件。");
+                .child("选择 Steam 存档，或手动选择文件。");
 
             if candidates.is_empty() {
                 dialog = dialog.child("没有找到存档，请手动选择。");
@@ -1095,7 +1085,7 @@ impl WorkspaceView {
                         .child(
                             Button::new(SharedString::from(format!("open-cand-{index}")))
                                 .debug_selector(move || format!("open-cand-{index}"))
-                                .label("打开这个存档")
+                                .label("打开存档")
                                 .primary()
                                 .on_click(move |_, window, cx| {
                                     // Route through the view: it keeps the task alive and
@@ -1109,7 +1099,7 @@ impl WorkspaceView {
 
             dialog.footer(
                 DialogFooter::new().child(
-                    DialogAction::new().child(Button::new("browse").label("手动浏览…").on_click(
+                    DialogAction::new().child(Button::new("browse").label("手动选择…").on_click(
                         move |_, window, cx| {
                             let picked = rfd::FileDialog::new()
                                 .set_title("选择 HELLDIVERS 2 存档")
@@ -1136,7 +1126,7 @@ impl WorkspaceView {
             (state.snapshot.clone(), state.diff.clone())
         }) else {
             self.state.update(cx, |state, cx| {
-                state.status = StatusLine::error("请先打开一个存档".to_string());
+                state.status = StatusLine::error("请先打开存档".to_string());
                 cx.notify();
             });
             return;
@@ -1168,9 +1158,9 @@ impl WorkspaceView {
             let default_dir = default_dir.clone();
             let default_name = default_name.clone();
             dialog
-                .title("另存为新配装")
+                .title("另存副本")
                 .width(px(540.0))
-                .child("将当前预览另存为新文件，不会修改原存档，也不会合并磁盘上的后续改动。")
+                .child("副本按当前预览生成，不包含原存档后来的改动。原存档不变。")
                 .when(snapshot.compatibility_warning.is_some(), |dialog| {
                     dialog.child(LENGTH_COMPATIBILITY_NOTICE)
                 })
@@ -1183,7 +1173,7 @@ impl WorkspaceView {
                 )
                 .on_ok(move |_, window, cx| {
                     let Some(target) = rfd::FileDialog::new()
-                        .set_title("另存为新配装")
+                        .set_title("另存副本")
                         .set_directory(&default_dir)
                         .set_file_name(&default_name)
                         .add_filter("HELLDIVERS 2 存档", &["sav"])
@@ -1227,7 +1217,7 @@ impl WorkspaceView {
                                         Err(message) => format!("另存失败：{message}"),
                                     }
                                 }
-                                Err(message) => format!("准备写入失败：{message}"),
+                                Err(message) => format!("无法生成存档：{message}"),
                             };
                             let _ = window_cx.update(|window, cx| {
                                 window.push_notification(Notification::new().message(message), cx)
@@ -1264,13 +1254,13 @@ impl WorkspaceView {
             let mut body = dialog
                 .title("恢复整份备份")
                 .width(px(680.0))
-                .child(format!("将用备份整体替换：{}", target.display()))
+                .child(format!("要恢复的存档：{}", target.display()))
                 .child(
-                    "这会替换整个存档，不只是头部/身体两个槽位。                     恢复前会自动保存一份当前文件的副本。",
+                    "恢复会替换整个存档。恢复前会自动备份当前存档。",
                 );
 
             if backups.is_empty() {
-                body = body.child("还没有任何备份。先做一次“备份并写回存档”才会产生备份。");
+                body = body.child("暂无备份。保存存档时会自动创建备份。");
             } else {
                 body = body.child("选择要恢复的备份（最新在前）：");
                 for entry in backups.iter().take(20) {
@@ -1300,7 +1290,7 @@ impl WorkspaceView {
                                     let name = entry.file_name.clone();
                                     move || format!("restore-{name}")
                                 })
-                                .label("恢复这一份")
+                                .label("恢复此备份")
                                 .on_click(move |_, window, cx| {
                                     let task = state_for_row.update(cx, |state, cx| {
                                         if state.save_in_flight
@@ -1379,7 +1369,7 @@ impl WorkspaceView {
         let compatibility = snapshot.compatibility_warning.is_some();
         let source = snapshot.path.clone();
         let summary = if diff.is_empty() && !compatibility {
-            "所选装备与当前存档相同；仍可将选择应用到最新存档。".to_string()
+            "装备与打开时相同，仍可保存到最新存档。".to_string()
         } else {
             diff.summary()
         };
@@ -1406,12 +1396,12 @@ impl WorkspaceView {
             let details = details.clone();
             let source = source.clone();
             dialog
-                .title("写回当前存档")
+                .title("保存存档")
                 .width(px(640.0))
                 .child(format!("目标：{source}"))
                 .child(summary)
                 .children(details.into_iter().map(|line| div().child(line)))
-                .child("写入前会备份原存档，完成后会重新读取并核对。")
+                .child("保存前会自动备份，保存后会核对内容。")
                 .child(
                     div()
                         .p_3()
@@ -1422,9 +1412,7 @@ impl WorkspaceView {
                         .child(if compatibility {
                             LENGTH_COMPATIBILITY_NOTICE
                         } else {
-                            "安全写回：存档被其他程序修改时停止写入。\
-                             风险写入：读取最新存档，只替换所选部位，保留其他内容。\
-                             游戏之后仍可能覆盖你的修改。"
+                            "存档有变化时，“保存”会停止。“保存到最新存档”会覆盖所选部位，保留其他改动。游戏仍可能覆盖本次修改。"
                         }),
                 )
                 .footer(
@@ -1433,9 +1421,9 @@ impl WorkspaceView {
                             footer.child(
                                 Button::new("force-latest")
                                     .debug_selector(|| "action-force-latest".into())
-                                    .label("风险写入最新文件")
+                                    .label("保存到最新存档")
                                     .ghost()
-                                    .tooltip("保留最新文件的其他内容，并覆盖所选护甲槽位")
+                                    .tooltip("只替换最新存档中所选部位的装备")
                                     .on_click(move |_, window, cx| {
                                         if begin_commit(
                                             force_state.clone(),
@@ -1453,12 +1441,12 @@ impl WorkspaceView {
                             Button::new("safe-write")
                                 .debug_selector(|| "action-safe-write".into())
                                 .label(if compatibility {
-                                    "备份并兼容写回"
+                                    "保留原长度并保存"
                                 } else {
-                                    "安全写回"
+                                    "保存"
                                 })
                                 .primary()
-                                .tooltip("源文件变化时拒绝写入")
+                                .tooltip("存档有变化时取消保存")
                                 .on_click(move |_, window, cx| {
                                     if begin_commit(
                                         safe_click_state.clone(),
@@ -1559,8 +1547,7 @@ impl WorkspaceView {
             dialog
                 .title("保存为预设")
                 .width(px(500.0))
-                .child("预设只保存“头部/身体选择哪个护甲”，不会保存存档内容。")
-                .child("应用到最新打开的存档时，武器与其他改动都会保留。")
+                .child("预设只记录头部和身体的装备选择，不包含其他存档内容。")
                 .child(Input::new(&name_input).aria_label("预设名称"))
                 .footer(
                     DialogFooter::new()
@@ -1613,17 +1600,16 @@ impl WorkspaceView {
             let state_entity = state_entity.clone();
             let workspace = workspace.clone();
             dialog
-                .title("导入护甲目录")
+                .title("导入装备目录")
                 .width(px(560.0))
-                .child("支持旧 Python 工具的 catalog.json、CSV 导出，以及本工具的 v2 JSON。")
-                .child("导入不会修改你的原目录文件，也不会猜测物品 ID。")
+                .child("选择 JSON 或 CSV 装备目录，预览后再确认导入。")
                 .footer(
                     DialogFooter::new()
                         .child(DialogAction::new().child(Button::new("ok").label("选择文件…"))),
                 )
                 .on_ok(move |_, _, cx| {
                     let Some(path) = rfd::FileDialog::new()
-                        .set_title("选择护甲目录文件")
+                        .set_title("选择装备目录文件")
                         .add_filter("目录文件", &["json", "csv"])
                         .pick_file()
                     else {
@@ -1643,7 +1629,7 @@ impl WorkspaceView {
                                     state_for_apply.update(cx, |state, cx| {
                                         state.pending_import = Some(pending);
                                         state.status = StatusLine::info(format!(
-                                            "目录预览：{count} 项可用，{issues} 条记录需注意"
+                                            "装备目录：{count} 项可用，{issues} 条提示"
                                         ));
                                         cx.notify();
                                     });
@@ -1813,7 +1799,7 @@ impl WorkspaceView {
                     .child(div().text_sm().text_color(rgb(OK)).child(if can_install {
                         "下载完成，文件校验通过"
                     } else {
-                        "已下载并校验；保存或放弃未保存修改后可安装"
+                        "请先保存或撤销改动，再安装更新"
                     }))
                     .child(
                         div()
@@ -1906,6 +1892,8 @@ impl WorkspaceView {
     }
 
     fn render_header(&self, cx: &mut Context<Self>) -> Div {
+        const QQ_GROUP: &str = "364057904";
+        let copied = self.qq_feedback.is_some();
         let state = self.state.read(cx);
         let file_name = state.snapshot.as_ref().map(|snapshot| {
             PathBuf::from(&snapshot.path)
@@ -1930,6 +1918,40 @@ impl WorkspaceView {
                     .gap_3()
                     .child(div().text_lg().font_semibold().child("双甲配置器"))
                     .child(div().text_sm().text_color(rgb(MUTED)).child("HELLDIVERS 2")),
+            )
+            .child(
+                div()
+                    .id("qq-group")
+                    .debug_selector(|| "copy-qq-group".into())
+                    .flex_shrink_0()
+                    .cursor_pointer()
+                    .flex()
+                    .text_sm()
+                    .font_semibold()
+                    .text_color(rgb(if copied { OK } else { ACCENT }))
+                    .hover(|style| style.underline())
+                    .child(format!("加入 QQ 群 {QQ_GROUP} · "))
+                    .child(if copied {
+                        div().debug_selector(|| "qq-copied".into()).child("群号已复制")
+                    } else {
+                        div().child("点击复制群号")
+                    })
+                    .on_click(cx.listener(|view, _, _, cx| {
+                        cx.write_to_clipboard(ClipboardItem::new_string(QQ_GROUP.into()));
+                        if cx.read_from_clipboard().and_then(|item| item.text()).as_deref()
+                            != Some(QQ_GROUP)
+                        {
+                            return;
+                        }
+                        view.qq_feedback = Some(cx.spawn(async move |view, cx| {
+                            cx.background_executor().timer(Duration::from_secs(3)).await;
+                            let _ = view.update(cx, |view, cx| {
+                                view.qq_feedback = None;
+                                cx.notify();
+                            });
+                        }));
+                        cx.notify();
+                    })),
             )
             .child(
                 div()
@@ -1961,7 +1983,7 @@ impl WorkspaceView {
                                 div()
                                     .text_xs()
                                     .text_color(rgb(ACCENT))
-                                    .child("长度不一致 · 兼容编辑"),
+                                    .child("存档长度异常"),
                             )
                         },
                     ),
@@ -2089,8 +2111,8 @@ impl WorkspaceView {
                                 view.state.update(cx, |state, cx| {
                                     state.target_slot = slot;
                                     state.status = StatusLine::info(match slot {
-                                        TargetSlot::Head => "正在为头部槽位选择护甲".to_string(),
-                                        TargetSlot::Body => "正在为身体槽位选择护甲".to_string(),
+                                        TargetSlot::Head => "正在选择头部装备".to_string(),
+                                        TargetSlot::Body => "正在选择身体装备".to_string(),
                                     });
                                     cx.notify();
                                 });
@@ -2110,9 +2132,9 @@ impl WorkspaceView {
                         this.child(
                             Button::new(if is_head { "clear-head" } else { "clear-body" })
                                 .label(if is_head {
-                                    "恢复原头盔"
+                                    "恢复头部装备"
                                 } else {
-                                    "恢复原值"
+                                    "恢复身体装备"
                                 })
                                 .ghost()
                                 .on_click(cx.listener(move |view, _, _, cx| {
@@ -2123,12 +2145,12 @@ impl WorkspaceView {
                                         if is_head {
                                             draft.revert_head();
                                             state.status = StatusLine::info(
-                                                "头部已恢复为存档中的原值".to_string(),
+                                                "已恢复存档中的头部装备".to_string(),
                                             );
                                         } else {
                                             draft.revert_body();
                                             state.status = StatusLine::info(
-                                                "身体已恢复为存档中的原值".to_string(),
+                                                "已恢复存档中的身体装备".to_string(),
                                             );
                                         }
                                         state.refresh_diff();
@@ -2163,9 +2185,9 @@ impl WorkspaceView {
                                             let next = !draft.body_locked();
                                             draft.set_body_locked(next);
                                             state.status = StatusLine::info(if next {
-                                                "身体已锁定，将保持存档中的值".to_string()
+                                                "已锁定身体，保留原装备".to_string()
                                             } else {
-                                                "身体已解锁，可以单独更换".to_string()
+                                                "已解锁身体，可更换护甲".to_string()
                                             });
                                         }
                                         state.refresh_diff();
@@ -2294,7 +2316,7 @@ impl WorkspaceView {
                     .items_center()
                     .gap_2()
                     .child(div().flex_1().min_w_0().child(
-                        Input::new(&self.search_input).aria_label("搜索护甲名称、功能或 ID"),
+                        Input::new(&self.search_input).aria_label("搜索装备名称、被动或 ID"),
                     ))
                     .children(
                         [
@@ -2325,7 +2347,7 @@ impl WorkspaceView {
                     div()
                         .text_sm()
                         .text_color(rgb(ACCENT))
-                        .child("身体已锁定，点击上方“解锁身体”后再选择装备。"),
+                        .child("请先解锁身体，再选择装备。"),
                 )
             })
             .child(
@@ -2350,7 +2372,7 @@ impl WorkspaceView {
                                 .child(if empty_catalog {
                                     "装备库为空，请先导入装备目录。"
                                 } else if recent_only {
-                                    "最近使用的装备中没有符合条件的条目。"
+                                    "最近使用的装备中没有匹配项。"
                                 } else if favorites_only {
                                     "没有符合条件的收藏。关闭“仅收藏”可查看其他装备。"
                                 } else {
@@ -2393,7 +2415,7 @@ impl WorkspaceView {
                 |label: &'static str, name: String, item: Option<&loadout_domain::Item>| {
                     let stats = item
                         .and_then(|i| armor_stats(&i.item_key))
-                        .map(|[r, s, t]| format!("评级 {r} · 速度 {s} · 耐力恢复 {t}"))
+                        .map(|[r, s, t]| format!("护甲评级 {r} · 速度 {s} · 耐力恢复 {t}"))
                         .unwrap_or_else(|| "基础属性未知".into());
                     let passive = item
                         .map(|i| passive_labels(i.metadata.display_tags()))
@@ -2420,12 +2442,12 @@ impl WorkspaceView {
             dialog
                 .title("装备对比")
                 .width(px(720.))
-                .child("属性来自 2026-12-22 资料快照，非同一游戏版本实测，部分数值可能已过时。")
+                .child("属性资料截至 2026-12-22，可能与当前版本不同。")
                 .child(
                     div()
                         .flex()
                         .gap_3()
-                        .child(column("当前部位", current_name.clone(), current.as_ref()))
+                        .child(column("当前装备", current_name.clone(), current.as_ref()))
                         .child(column("候选装备", candidate.label(), Some(&candidate))),
                 )
                 .when_some(delta, |d, [r, s, t]| {
@@ -2547,12 +2569,12 @@ impl WorkspaceView {
                     .when(item.item_type == ItemType::Armor, |row| {
                         let weight = item.metadata.weight_class.map(|w| w.label()).unwrap_or("重量未知");
                         let (text, selector) = match armor_stats(&key) {
-                            Some([rating, speed, stamina]) => (format!("{weight} · 护甲评级 {rating} · 速度 {speed} · 耐力恢复 {stamina} · 资料快照"),format!("stats-{rating}-{speed}-{stamina}")),
+                            Some([rating, speed, stamina]) => (format!("{weight} · 护甲评级 {rating} · 速度 {speed} · 耐力恢复 {stamina}"),format!("stats-{rating}-{speed}-{stamina}")),
                             None => (format!("{weight} · 基础属性未知"), "stats-unknown".to_string()),
                         };
                         row.child(div().id(SharedString::from(format!("panel-{key}")))
                             .text_xs().text_color(rgb(MUTED)).debug_selector(move || selector.clone())
-                            .tooltip(|window,cx| Tooltip::new("资料快照 2026-12-22.cce9772b · 不另加被动\n非同一游戏版本实测，部分数值可能已过时。\nDionatha Goulart · https://github.com/DionathaGoulart/Helldivers-api\nThe Helldivers Wiki · https://helldivers.wiki.gg\n按装备键整理 · https://creativecommons.org/licenses/by-nc-sa/4.0/").build(window,cx))
+                            .tooltip(|window,cx| Tooltip::new("基础属性（2026-12-22），未额外计入被动效果。\nDionatha Goulart · https://github.com/DionathaGoulart/Helldivers-api\nThe Helldivers Wiki · https://helldivers.wiki.gg\n按装备键整理 · https://creativecommons.org/licenses/by-nc-sa/4.0/").build(window,cx))
                             .child(text))
                     })
                     .when(
@@ -2661,15 +2683,15 @@ impl WorkspaceView {
         let in_conflict = state.in_conflict();
         let can_undo = state.can_undo();
         let state_label = if busy {
-            "正在写入"
+            "正在保存"
         } else if state.length_mismatch.is_some() {
             "仅可诊断"
         } else if in_conflict {
-            "需要处理冲突"
+            "存档已被其他程序修改"
         } else if dirty {
-            "改动待保存"
+            "有未保存的改动"
         } else {
-            "当前无改动"
+            "无改动"
         };
         let state_color = if state.length_mismatch.is_some() {
             DANGER
@@ -2756,11 +2778,11 @@ impl WorkspaceView {
                                 Button::new("commit")
                                     .debug_selector(|| "action-commit".into())
                                     .label(if busy {
-                                        "正在写入…"
+                                        "正在保存…"
                                     } else {
-                                        "备份并写回"
+                                        "保存存档"
                                     })
-                                    .tooltip("可选择安全或风险模式；两者均自动备份并回读校验")
+                                    .tooltip("保存前自动备份原存档")
                                     .primary()
                                     .loading(busy)
                                     .when(!dirty || !can_write || busy, |button| {
@@ -2786,7 +2808,7 @@ impl WorkspaceView {
                         .text_color(rgb(DANGER))
                         .child("!")
                         .child(
-                            "存档已被其他程序修改。可另存副本，或确认后将所选装备写入最新存档。",
+                            "可另存副本，或点击“保存存档”后选择“保存到最新存档”。",
                         ),
                 )
             })
@@ -2948,12 +2970,12 @@ impl WorkspaceView {
                                 .label(if watching {
                                     "停止监视"
                                 } else {
-                                    "只读监视"
+                                    "开始监视"
                                 })
                                 .ghost()
                                 .toggled(watching)
                                 .disabled(!has_snapshot || (has_length_mismatch && !watching))
-                                .tooltip("自动读取存档变化，不会写入文件")
+                                .tooltip("存档变化时自动读取最新内容")
                                 .on_click(cx.listener(|view, _, _, cx| {
                                     let start = {
                                         let state = view.state.read(cx);
@@ -3046,8 +3068,8 @@ impl WorkspaceView {
             lines.push(format!("最近校验  {note}"));
         }
         if let Some(receipt) = state.last_commit.as_ref() {
-            lines.push(format!("最近写回  {}", receipt.summary()));
-            lines.push(format!("写回详情  {}", receipt.detail));
+            lines.push(format!("最近保存  {}", receipt.summary()));
+            lines.push(format!("保存详情  {}", receipt.detail));
         }
         if let Some(copy) = state.last_copy.as_ref() {
             lines.push(format!(
@@ -3157,7 +3179,7 @@ impl WorkspaceView {
             .map(|item| (item.id_u32, item.display_name.clone()))
             .collect();
         let header = format!(
-            "目录导入预览 · {} · {} 项 · {} 条记录需注意",
+            "装备目录预览 · {} · {} 项 · {} 条提示",
             preview.source_file_name,
             preview.items.len(),
             preview.issues.len()
@@ -3190,7 +3212,7 @@ impl WorkspaceView {
                     div()
                         .text_xs()
                         .text_color(rgb(MUTED))
-                        .child("以下装备类型尚未确认，导入后可以查看，但不能选择："),
+                        .child("以下装备类型未知，导入后只能查看："),
                 )
                 .children(ambiguous.into_iter().map(|(id, name)| {
                     div()
@@ -3215,7 +3237,7 @@ impl WorkspaceView {
                         cx.listener(|view, _, _, cx| {
                             view.state.update(cx, |state, cx| {
                                 state.pending_import = None;
-                                state.status = StatusLine::info("已取消本次目录导入".to_string());
+                                state.status = StatusLine::info("已取消导入装备目录".to_string());
                                 cx.notify();
                             });
                         }),
@@ -3277,7 +3299,7 @@ impl WorkspaceView {
                 div()
                     .text_xs()
                     .text_color(rgb(ACCENT))
-                    .child("实验性搭配 · 双被动是否生效需在游戏中验证"),
+                    .child("推荐搭配 · 两种被动能否同时生效尚不确定"),
             )
             .children(RECOMMENDATIONS.iter().enumerate().map(
                 |(index, &(name, reason, head, body))| {
@@ -3305,11 +3327,13 @@ impl WorkspaceView {
                     let summary = preset
                         .as_ref()
                         .map(|p| describe_preset_intent(p, &state.catalog))
-                        .unwrap_or_else(|| "目录缺少可用护甲，无法预览".to_string());
+                        .unwrap_or_else(|| "装备库缺少所需护甲，无法预览".to_string());
                     let blocked = if state.body_locked() {
                         Some("请先解锁身体")
-                    } else if !state.can_write() || state.save_in_flight {
-                        Some("请先打开可编辑的存档并等待保存完成")
+                    } else if state.save_in_flight {
+                        Some("正在保存，请稍候")
+                    } else if !state.can_write() {
+                        Some("请先打开可编辑的存档")
                     } else {
                         None
                     };
@@ -3330,7 +3354,7 @@ impl WorkspaceView {
                                 .debug_selector(move || format!("recommend-{index}"))
                                 .label("预览")
                                 .disabled(blocked.is_some() || preset.is_none())
-                                .tooltip(blocked.unwrap_or("仅更改草稿，不写入存档"))
+                                .tooltip(blocked.unwrap_or("预览配装，不保存存档"))
                                 .on_click(cx.listener(move |view, _, _, cx| {
                                     if let Some(preset) = preset.clone() {
                                         view.preview_preset(preset, cx);
@@ -3362,12 +3386,12 @@ impl WorkspaceView {
             let code = code.clone();
             d.title("预览分享配装")
                 .child(summary.clone())
-                .child("保持原值的部位保留当前选择。应用只修改草稿。")
+                .child("应用后可继续调整，保存后才会修改存档。")
                 .footer(
                     DialogFooter::new().child(
                         DialogAction::new().child(
                             Button::new("ok")
-                                .label("应用到草稿")
+                                .label("应用配装")
                                 .debug_selector(|| "apply-loadout-code".into()),
                         ),
                     ),
@@ -3375,8 +3399,11 @@ impl WorkspaceView {
                 .on_ok(move |_, window, cx| {
                     let result = state.update(cx, |s, cx| {
                         let mut next = super::sharing::decode(&code, &s.catalog)?;
-                        if !s.can_write() || s.save_in_flight {
-                            return Err("请打开可编辑的存档并等待保存完成");
+                        if s.save_in_flight {
+                            return Err("正在保存，请稍候");
+                        }
+                        if !s.can_write() {
+                            return Err("请先打开可编辑的存档");
                         }
                         if s.body_locked() && next.body.target_id().is_some() {
                             return Err("请先解锁身体");
@@ -3477,7 +3504,7 @@ impl WorkspaceView {
                     .child(
                         Button::new("save-preset")
                             .debug_selector(|| "save-preset".into())
-                            .label("保存当前配装")
+                            .label("保存为预设")
                             .ghost()
                             .disabled(!dirty || state.preset_error.is_some())
                             .on_click(cx.listener(|view, _, window, cx| {
@@ -3494,7 +3521,7 @@ impl WorkspaceView {
                         state
                             .preset_error
                             .clone()
-                            .unwrap_or_else(|| "还没有预设。选择装备后可保存当前配装。".into()),
+                            .unwrap_or_else(|| "选择装备后即可保存为预设。".into()),
                     ),
                 )
             })
@@ -3531,7 +3558,7 @@ impl WorkspaceView {
                                     row.children(
                                         [
                                             ("pin", "置顶", PresetEdit::Pin),
-                                            ("rename", "改名", PresetEdit::Rename),
+                                            ("rename", "重命名", PresetEdit::Rename),
                                             ("overwrite", "覆盖", PresetEdit::Overwrite),
                                             ("delete", "删除", PresetEdit::Delete),
                                         ]
@@ -3652,7 +3679,7 @@ impl Render for WorkspaceView {
                                 .debug_selector(|| "shared-passive".into())
                                 .text_sm()
                                 .text_color(rgb(ACCENT))
-                                .child(format!("共同被动：{names}，是否叠加尚未验证。")),
+                                .child(format!("相同被动：{names}，能否叠加仍未知。")),
                         )
                     })
                     .when(self.show_presets, |this| {
@@ -3697,7 +3724,7 @@ fn describe_preset_intent(
     catalog: &loadout_domain::Catalog,
 ) -> String {
     let slot = |intent: &SlotIntent| match intent {
-        SlotIntent::Keep => "保持原值".to_string(),
+        SlotIntent::Keep => "不更换".to_string(),
         SlotIntent::Set { item } => match catalog.get(&item.item_key) {
             Some(entry) if !entry.metadata.display_tags().is_empty() => format!(
                 "{}（{}）",

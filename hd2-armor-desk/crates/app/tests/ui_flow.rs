@@ -2275,6 +2275,22 @@ fn app_state_defaults_are_safe(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn qq_group_click_copies_only_digits_and_confirms_for_three_seconds(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (_view, mut cx) = build(cx);
+    click(&mut cx, "copy-qq-group");
+    assert_eq!(cx.read_from_clipboard().unwrap().text().unwrap(), "364057904");
+    render(&mut cx);
+    assert!(cx.debug_bounds("qq-copied").is_some());
+    cx.executor().advance_clock(std::time::Duration::from_millis(2999));
+    render(&mut cx);
+    assert!(cx.debug_bounds("qq-copied").is_some());
+    cx.executor().advance_clock(std::time::Duration::from_millis(1));
+    render(&mut cx);
+    assert!(cx.debug_bounds("qq-copied").is_none());
+}
+
+#[gpui_kit::test]
 fn secondary_views_return_to_a_usable_catalog_at_minimum_size(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
