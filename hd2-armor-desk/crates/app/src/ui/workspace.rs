@@ -1917,41 +1917,61 @@ impl WorkspaceView {
                     .items_center()
                     .gap_3()
                     .child(div().text_lg().font_semibold().child("双甲配置器"))
-                    .child(div().text_sm().text_color(rgb(MUTED)).child("HELLDIVERS 2")),
-            )
-            .child(
-                div()
-                    .id("qq-group")
-                    .debug_selector(|| "copy-qq-group".into())
-                    .flex_shrink_0()
-                    .cursor_pointer()
-                    .flex()
-                    .text_sm()
-                    .font_semibold()
-                    .text_color(rgb(if copied { OK } else { ACCENT }))
-                    .hover(|style| style.underline())
-                    .child(format!("加入 QQ 群 {QQ_GROUP} · "))
-                    .child(if copied {
-                        div().debug_selector(|| "qq-copied".into()).child("群号已复制")
-                    } else {
-                        div().child("点击复制群号")
-                    })
-                    .on_click(cx.listener(|view, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(QQ_GROUP.into()));
-                        if cx.read_from_clipboard().and_then(|item| item.text()).as_deref()
-                            != Some(QQ_GROUP)
-                        {
-                            return;
-                        }
-                        view.qq_feedback = Some(cx.spawn(async move |view, cx| {
-                            cx.background_executor().timer(Duration::from_secs(3)).await;
-                            let _ = view.update(cx, |view, cx| {
-                                view.qq_feedback = None;
+                    .child(div().text_sm().text_color(rgb(MUTED)).child("HELLDIVERS 2"))
+                    .child(
+                        div()
+                            .id("qq-group")
+                            .debug_selector(|| "copy-qq-group".into())
+                            .flex_shrink_0()
+                            .cursor_pointer()
+                            .flex()
+                            .size(px(26.))
+                            .items_center()
+                            .justify_center()
+                            .text_color(rgb(MUTED))
+                            .hover(|style| style.text_color(rgb(TEXT)))
+                            .child(
+                                gpui_kit::svg()
+                                    .data(include_bytes!("penguin.svg"))
+                                    .size(px(19.)),
+                            )
+                            .tooltip(|window, cx| {
+                                Tooltip::element(|_, _| {
+                                    div()
+                                        .debug_selector(|| "qq-invite".into())
+                                        .child(format!("加入 QQ 群 {QQ_GROUP} · 点击复制群号"))
+                                })
+                                .build(window, cx)
+                            })
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(QQ_GROUP.into()));
+                                if cx
+                                    .read_from_clipboard()
+                                    .and_then(|item| item.text())
+                                    .as_deref()
+                                    != Some(QQ_GROUP)
+                                {
+                                    return;
+                                }
+                                view.qq_feedback = Some(cx.spawn(async move |view, cx| {
+                                    cx.background_executor().timer(Duration::from_secs(3)).await;
+                                    let _ = view.update(cx, |view, cx| {
+                                        view.qq_feedback = None;
+                                        cx.notify();
+                                    });
+                                }));
                                 cx.notify();
-                            });
-                        }));
-                        cx.notify();
-                    })),
+                            })),
+                    )
+                    .when(copied, |row| {
+                        row.child(
+                            div()
+                                .debug_selector(|| "qq-copied".into())
+                                .text_sm()
+                                .text_color(rgb(OK))
+                                .child("已复制群号"),
+                        )
+                    }),
             )
             .child(
                 div()
