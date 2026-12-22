@@ -2364,6 +2364,82 @@ impl WorkspaceView {
             )
     }
 
+    fn compare_armor(&self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let state = self.state.read(cx);
+        let Some(candidate) = state.catalog.get(key).cloned() else {
+            return;
+        };
+        let current = state.slot_item(state.target_slot).cloned();
+        let current_name = match state.target_slot {
+            TargetSlot::Head => state.head_label(),
+            TargetSlot::Body => state.body_label(),
+        };
+        let delta = current
+            .as_ref()
+            .and_then(|item| armor_stats(&item.item_key))
+            .zip(armor_stats(key))
+            .map(|(a, b)| [b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+        window.open_dialog(cx, move |dialog, _, _| {
+            let column =
+                |label: &'static str, name: String, item: Option<&loadout_domain::Item>| {
+                    let stats = item
+                        .and_then(|i| armor_stats(&i.item_key))
+                        .map(|[r, s, t]| format!("评级 {r} · 速度 {s} · 耐力恢复 {t}"))
+                        .unwrap_or_else(|| "基础属性未知".into());
+                    let passive = item
+                        .map(|i| passive_labels(&i.metadata.passive_tags))
+                        .unwrap_or_default();
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .p_3()
+                        .bg(rgb(CARD_BG))
+                        .child(div().text_xs().text_color(rgb(MUTED)).child(label))
+                        .child(name)
+                        .child(div().text_sm().child(stats))
+                        .child(div().text_sm().text_color(rgb(ACCENT)).child(passive))
+                        .child(
+                            div().text_sm().child(
+                                item.and_then(|i| i.metadata.passive_description.clone())
+                                    .unwrap_or_else(|| "暂无被动说明".into()),
+                            ),
+                        )
+                };
+            dialog
+                .title("装备对比")
+                .width(px(720.))
+                .child(
+                    div()
+                        .flex()
+                        .gap_3()
+                        .child(column("当前部位", current_name.clone(), current.as_ref()))
+                        .child(column("候选装备", candidate.label(), Some(&candidate))),
+                )
+                .when_some(delta, |d, [r, s, t]| {
+                    d.child(
+                        div()
+                            .debug_selector(move || format!("delta-{r}-{s}-{t}"))
+                            .child(format!(
+                                "候选 − 当前：护甲评级 {r:+} · 速度 {s:+} · 耐力恢复 {t:+}"
+                            )),
+                    )
+                })
+                .footer(
+                    DialogFooter::new().child(
+                        DialogAction::new().child(
+                            Button::new("ok")
+                                .label("关闭对比")
+                                .debug_selector(|| "close-comparison".into()),
+                        ),
+                    ),
+                )
+                .on_ok(|_, _, _| true)
+        });
+    }
+
     fn render_browser_row(&self, index: usize, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let state = self.state.read(cx);
         let (item_type, id, show_description) = match self.browser_entries.get(index) {
@@ -2426,6 +2502,7 @@ impl WorkspaceView {
         let key = item.item_key.clone();
         let key_for_click = key.clone();
         let favorite_key = key.clone();
+        let compare_key = key.clone();
         let details = format!(
             "{} · 0x{:08X} · {}",
             display_name(item),
@@ -2510,6 +2587,12 @@ impl WorkspaceView {
                             )
                         },
                     ),
+            )
+            .child(
+                Button::new(SharedString::from(format!("compare-{key}")))
+                    .debug_selector(move || format!("compare-row-{index}"))
+                    .label("对比").ghost().disabled(state.snapshot.is_none())
+                    .on_click(cx.listener(move |view,_,window,cx| view.compare_armor(&compare_key,window,cx))),
             )
             .child(
                 Button::new(SharedString::from(format!("favorite-{key}")))

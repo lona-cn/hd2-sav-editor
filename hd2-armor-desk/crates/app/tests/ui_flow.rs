@@ -1081,6 +1081,25 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_15_compare_without_equipping(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "card-body");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |s, cx| {
+            s.body_query = "0x1D60FC90".into();
+            cx.notify();
+        })
+    });
+    click(&mut cx, "compare-row-0");
+    render(&mut cx);
+    assert!(cx.debug_bounds("delta--100-100-75").is_some());
+    click(&mut cx, "close-comparison");
+    cx.update(|_, cx| assert!(!view.read(cx).state().read(cx).is_dirty()));
+}
+
+#[gpui_kit::test]
 fn issue_14_shows_panel_values_without_save(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
