@@ -1081,6 +1081,45 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_13_weight_filter_combines_with_search(cx: &mut TestAppContext) {
+    use loadout_domain::WeightClass::*;
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |s, cx| {
+            s.head_query = "防爆".into();
+            cx.notify();
+        })
+    });
+    for (button, weight) in [
+        ("weight-light", Light),
+        ("weight-medium", Medium),
+        ("weight-heavy", Heavy),
+    ] {
+        click(&mut cx, button);
+        cx.update(|_, cx| {
+            let state = view.read(cx).state().read(cx);
+            let items = state.browser_items();
+            assert!(!items.is_empty());
+            assert!(items.iter().all(|i| i.metadata.weight_class == Some(weight)
+                && i.metadata
+                    .passive_description
+                    .as_deref()
+                    .unwrap()
+                    .contains("爆炸伤害抗性")));
+        });
+    }
+    click(&mut cx, "weight-all");
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        assert!(state
+            .browser_items()
+            .iter()
+            .any(|i| i.metadata.weight_class == Some(Light)));
+    });
+}
+
+#[gpui_kit::test]
 fn issue_11_recommendation_previews_and_undoes_both_slots(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

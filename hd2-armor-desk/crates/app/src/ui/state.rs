@@ -199,6 +199,7 @@ pub struct AppState {
     /// Which slot the browser is choosing for.
     pub target_slot: TargetSlot,
     pub type_filter: Option<ItemType>,
+    pub weight_filter: Option<loadout_domain::WeightClass>,
     pub favorites_only: bool,
     pub recent_only: bool,
     recent_keys: Vec<String>,
@@ -310,6 +311,7 @@ impl AppState {
             body_query: String::new(),
             target_slot: TargetSlot::Head,
             type_filter: None,
+            weight_filter: None,
             favorites_only: false,
             reader: StableReader::default(),
             watching: false,
@@ -597,6 +599,11 @@ impl AppState {
             favorites_only: self.favorites_only,
         };
         let mut items = self.catalog.search(query, &filter);
+        if let Some(weight) = self.weight_filter {
+            items.retain(|item| {
+                item.item_type == ItemType::Armor && item.metadata.weight_class == Some(weight)
+            });
+        }
         if self.recent_only {
             items.retain(|item| self.recent_keys.contains(&item.item_key));
             items.sort_by_key(|item| {

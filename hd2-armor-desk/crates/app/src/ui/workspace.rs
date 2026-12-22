@@ -2167,6 +2167,7 @@ impl WorkspaceView {
             self.browser_entries = entries;
         }
         let filter = state.type_filter;
+        let weight_filter = state.weight_filter;
         let favorites_only = state.favorites_only;
         let recent_only = state.recent_only;
         let empty_catalog = state.catalog.is_empty();
@@ -2265,7 +2266,38 @@ impl WorkspaceView {
                         }),
                     ),
             )
-            .child(Input::new(&self.search_input).aria_label("搜索护甲名称、功能或 ID"))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(div().flex_1().min_w_0().child(
+                        Input::new(&self.search_input).aria_label("搜索护甲名称、功能或 ID"),
+                    ))
+                    .children(
+                        [
+                            ("weight-all", None),
+                            ("weight-light", Some(loadout_domain::WeightClass::Light)),
+                            ("weight-medium", Some(loadout_domain::WeightClass::Medium)),
+                            ("weight-heavy", Some(loadout_domain::WeightClass::Heavy)),
+                        ]
+                        .into_iter()
+                        .map(|(key, weight)| {
+                            Button::new(key)
+                                .debug_selector(move || key.into())
+                                .label(weight.map(|w| w.label()).unwrap_or("不限重量"))
+                                .toggled(weight_filter == weight)
+                                .when(weight_filter == weight, |b| b.primary())
+                                .when(weight_filter != weight, |b| b.ghost())
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    view.state.update(cx, |s, cx| {
+                                        s.weight_filter = weight;
+                                        cx.notify();
+                                    })
+                                }))
+                        }),
+                    ),
+            )
             .when(locked, |this| {
                 this.child(
                     div()
