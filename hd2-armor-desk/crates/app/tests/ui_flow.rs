@@ -264,6 +264,40 @@ fn issue_4_warns_only_while_passives_overlap(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_6_swap_is_atomic_and_respects_body_lock(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |state, cx| {
+            state.head_query = "0x01C2A674".into();
+            cx.notify();
+        })
+    });
+    click(&mut cx, "pick-armor:0x01C2A674");
+    let slots = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let state = view.read(cx).state().read(cx);
+            (state.head_item_key(), state.body_item_key())
+        })
+    };
+    let before = slots(&mut cx);
+    click(&mut cx, "swap-armor");
+    assert_eq!(
+        slots(&mut cx),
+        (
+            Some("armor:0xD3461392".into()),
+            Some("armor:0x01C2A674".into())
+        )
+    );
+    click(&mut cx, "action-undo");
+    assert_eq!(slots(&mut cx), before);
+    click(&mut cx, "toggle-body-lock");
+    click(&mut cx, "swap-armor");
+    assert_eq!(slots(&mut cx), before);
+}
+
+#[gpui_kit::test]
 fn body_id_copy_sets_unrecorded_body_id_as_head(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

@@ -404,6 +404,37 @@ impl AppState {
         self.item_by_id(id, Some(ItemType::Armor))
     }
 
+    pub fn swapped_intent(&self) -> Result<loadout_domain::LoadoutIntent, &'static str> {
+        if !self.can_write() || self.draft.is_none() {
+            return Err("请先打开可编辑的存档");
+        }
+        if self.save_in_flight {
+            return Err("请等待保存完成");
+        }
+        if self.body_locked() {
+            return Err("请先解锁身体");
+        }
+        let head = self
+            .slot_item(TargetSlot::Head)
+            .filter(|item| player_usable(item) && slot_accepts(TargetSlot::Body, item.item_type))
+            .ok_or("请先为头部选择可用于身体的护甲")?;
+        let body = self
+            .slot_item(TargetSlot::Body)
+            .filter(|item| player_usable(item) && slot_accepts(TargetSlot::Head, item.item_type))
+            .ok_or("当前身体装备不能用于头部")?;
+        if head.item_key == body.item_key {
+            return Err("两件装备相同");
+        }
+        Ok(loadout_domain::LoadoutIntent {
+            head: SlotIntent::Set {
+                item: Self::item_ref(body),
+            },
+            body: SlotIntent::Set {
+                item: Self::item_ref(head),
+            },
+        })
+    }
+
     pub fn shared_passives(&self) -> Option<String> {
         let head = self.slot_item(TargetSlot::Head)?;
         let body = self.slot_item(TargetSlot::Body)?;

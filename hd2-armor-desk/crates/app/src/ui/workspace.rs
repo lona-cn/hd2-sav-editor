@@ -2900,6 +2900,7 @@ impl Render for WorkspaceView {
             let state = self.state.read(cx);
             (state.show_diagnostics, state.pending_import.is_some())
         };
+        let swap_disabled = self.state.read(cx).swapped_intent().err();
         let dialogs = Root::render_dialog_layer(window, cx);
         let sheets = Root::render_sheet_layer(window, cx);
         let notifications = Root::render_notification_layer(window, cx);
@@ -2931,6 +2932,26 @@ impl Render for WorkspaceView {
                             .gap_3()
                             .items_stretch()
                             .child(self.render_slot_card(TargetSlot::Head, cx))
+                            .child(
+                                div().flex().items_center().child(
+                                    Button::new("swap-armor")
+                                        .debug_selector(|| "swap-armor".into())
+                                        .label("互换")
+                                        .disabled(swap_disabled.is_some())
+                                        .tooltip(swap_disabled.unwrap_or("互换头部和身体护甲"))
+                                        .on_click(cx.listener(|view, _, _, cx| {
+                                            view.state.update(cx, |state, cx| {
+                                                if let Ok(intent) = state.swapped_intent() {
+                                                    if let Some(draft) = state.draft.as_mut() {
+                                                        draft.apply_intent(intent, "互换双甲");
+                                                        state.refresh_diff();
+                                                        cx.notify();
+                                                    }
+                                                }
+                                            });
+                                        })),
+                                ),
+                            )
                             .child(self.render_slot_card(TargetSlot::Body, cx)),
                     )
                     .when_some(self.state.read(cx).shared_passives(), |this, names| {
