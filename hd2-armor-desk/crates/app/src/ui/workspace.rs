@@ -760,6 +760,7 @@ impl WorkspaceView {
             }
             state.status = StatusLine::info("选择已更新，查看下方改动预览".to_string());
             state.refresh_diff();
+            state.record_choice(key);
             cx.notify();
         });
     }
@@ -2026,6 +2027,7 @@ impl WorkspaceView {
         }
         let filter = state.type_filter;
         let favorites_only = state.favorites_only;
+        let recent_only = state.recent_only;
         let empty_catalog = state.catalog.is_empty();
         let locked = state.target_slot == TargetSlot::Body && state.body_locked();
         // GPUI 0.3.5 clears off-screen height hints when it measures a new width.
@@ -2072,6 +2074,19 @@ impl WorkspaceView {
                             .on_click(cx.listener(|view, _, _, cx| {
                                 view.grouped = !view.grouped;
                                 cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("recent-only")
+                            .debug_selector(|| "recent-only".into())
+                            .label("最近使用")
+                            .toggled(recent_only)
+                            .when(recent_only, |button| button.primary())
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.state.update(cx, |state, cx| {
+                                    state.recent_only = !state.recent_only;
+                                    cx.notify();
+                                });
                             })),
                     )
                     .child(
@@ -2139,6 +2154,8 @@ impl WorkspaceView {
                                 .text_color(rgb(MUTED))
                                 .child(if empty_catalog {
                                     "装备库为空，请先导入装备目录。"
+                                } else if recent_only {
+                                    "最近使用的装备中没有符合条件的条目。"
                                 } else if favorites_only {
                                     "没有符合条件的收藏。关闭“仅收藏”可查看其他装备。"
                                 } else {

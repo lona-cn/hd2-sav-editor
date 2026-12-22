@@ -1081,6 +1081,42 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_9_recent_choices_are_unique_and_survive_restart(app: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(app);
+    open(&view, &mut cx, "valid_baseline.bin");
+    let a = "armor:0x01C2A674";
+    let b = "armor:0xD3461392";
+    for key in [a, b, a] {
+        cx.update(|_, cx| {
+            view.read(cx).state().clone().update(cx, |state, cx| {
+                state.head_query = key[6..].into();
+                cx.notify();
+            })
+        });
+        click(
+            &mut cx,
+            if key == a {
+                "pick-armor:0x01C2A674"
+            } else {
+                "pick-armor:0xD3461392"
+            },
+        );
+    }
+    let (reopened, mut ui) = build(app);
+    click(&mut ui, "recent-only");
+    ui.update(|_, cx| {
+        let state = reopened.read(cx).state().read(cx);
+        let keys: Vec<_> = state
+            .browser_items()
+            .iter()
+            .map(|item| item.item_key.as_str())
+            .collect();
+        assert_eq!(keys, [a, b]);
+    });
+}
+
+#[gpui_kit::test]
 fn issue_8_expand_filtered_group_and_select_model(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

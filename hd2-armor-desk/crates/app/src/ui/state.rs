@@ -200,6 +200,8 @@ pub struct AppState {
     pub target_slot: TargetSlot,
     pub type_filter: Option<ItemType>,
     pub favorites_only: bool,
+    pub recent_only: bool,
+    recent_keys: Vec<String>,
 
     /// Monitoring.
     pub reader: StableReader,
@@ -284,8 +286,18 @@ impl AppState {
             })
         });
 
+        let recent_keys = workspace
+            .setting("recent_items")
+            .unwrap_or_default()
+            .lines()
+            .filter(|key| catalog.get(key).is_some())
+            .take(10)
+            .map(str::to_owned)
+            .collect();
         AppState {
             workspace,
+            recent_keys,
+            recent_only: false,
             catalog,
             presets,
             draft: None,
@@ -533,6 +545,21 @@ impl AppState {
         }
     }
 
+    pub fn record_choice(&mut self, key: String) {
+        if self.recent_keys.first() == Some(&key) {
+            return;
+        }
+        self.recent_keys.retain(|old| old != &key);
+        self.recent_keys.insert(0, key);
+        self.recent_keys.truncate(10);
+        if let Err(error) = self
+            .workspace
+            .set_setting("recent_items", &self.recent_keys.join("\n"))
+        {
+            self.status = StatusLine::error(format!("装备已选择，但最近使用记录未保存：{error}"));
+        }
+    }
+
     pub fn toggle_favorite(&mut self, key: &str) {
         let Some(item) = self.catalog.get(key) else {
             return;
@@ -556,6 +583,15 @@ impl AppState {
             favorites_only: self.favorites_only,
         };
         let mut items = self.catalog.search(query, &filter);
+        if self.recent_only {
+            items.retain(|item| self.recent_keys.contains(&item.item_key));
+            items.sort_by_key(|item| {
+                self.recent_keys
+                    .iter()
+                    .position(|key| key == &item.item_key)
+            });
+            return items;
+        }
         // Prefer authoritative items first, then by name.
         items.sort_by(|a, b| {
             b.classification
