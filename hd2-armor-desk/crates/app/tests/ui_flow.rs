@@ -1081,6 +1081,29 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_11_recommendation_previews_and_undoes_both_slots(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "toolbar-presets");
+    click(&mut cx, "recommended");
+    click(&mut cx, "recommend-0");
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        assert_eq!(state.head_item_key().as_deref(), Some("armor:0xB513FD54"));
+        assert_eq!(state.body_item_key().as_deref(), Some("armor:0x1C6C05FA"));
+        assert!(state.presets.presets().is_empty());
+    });
+    click(&mut cx, "action-undo");
+    click(&mut cx, "toggle-body-lock");
+    click(&mut cx, "recommend-0");
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        assert!(state.head_item_key().is_none() && state.body_item_key().is_none());
+    });
+}
+
+#[gpui_kit::test]
 fn issue_10_manage_presets_without_changing_draft(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

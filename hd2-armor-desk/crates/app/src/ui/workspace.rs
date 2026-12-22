@@ -204,6 +204,23 @@ impl PresetEdit {
     }
 }
 
+const RECOMMENDATIONS: &[(&str, &str, u32, u32)] = &[
+    (
+        "生存容错",
+        "尝试兼顾致命伤容错和针剂续航",
+        0xB513FD54,
+        0x1C6C05FA,
+    ),
+    (
+        "爆破压枪",
+        "兼顾投掷物、蹲姿压枪和爆炸抗性",
+        0x26BF31FE,
+        0xD3461392,
+    ),
+    ("潜行跑图", "在侦察之外补充护甲评级", 0x1D60FC90, 0x1D20D6EE),
+    ("火场重装", "尝试应对火焰和爆炸威胁", 0x223A3B4B, 0xD3461392),
+];
+
 pub struct WorkspaceView {
     state: Entity<AppState>,
     search_input: Entity<InputState>,
@@ -215,6 +232,7 @@ pub struct WorkspaceView {
     browser_width: gpui_kit::Pixels,
     show_tools: bool,
     show_presets: bool,
+    show_recommended: bool,
     managing_preset: Option<String>,
     _subscriptions: Vec<Subscription>,
     legal_acknowledgement_required: bool,
@@ -404,6 +422,7 @@ impl WorkspaceView {
             browser_width: px(0.0),
             show_tools: false,
             show_presets: false,
+            show_recommended: false,
             managing_preset: None,
             legal_acknowledgement_required: !acknowledged,
             pending_initial_path: None,
@@ -830,11 +849,25 @@ impl WorkspaceView {
 
     /// Apply a preset onto the current snapshot.
     fn apply_preset(&mut self, preset_id: &str, cx: &mut Context<Self>) {
-        let preset_id = preset_id.to_string();
+        if let Some(preset) = self.state.read(cx).presets.get(preset_id).cloned() {
+            self.preview_preset(preset, cx);
+        }
+    }
+
+    fn preview_preset(&mut self, preset: loadout_domain::LoadoutPreset, cx: &mut Context<Self>) {
         self.state.update(cx, |state, cx| {
-            let Some(preset) = state.presets.get(&preset_id).cloned() else {
+            if !state.can_write()
+                || state.save_in_flight
+                || (state.body_locked() && preset.body.target_id().is_some())
+            {
+                state.status = StatusLine::error(if state.body_locked() {
+                    "请先解锁身体，再应用双甲预设"
+                } else {
+                    "请打开可编辑的存档并等待保存完成"
+                });
+                cx.notify();
                 return;
-            };
+            }
             let Some(draft) = state.draft.as_mut() else {
                 state.status = StatusLine::error("请先打开一个存档".to_string());
                 cx.notify();
@@ -3050,6 +3083,80 @@ impl WorkspaceView {
             })
     }
 
+    fn recommendations(&self, cx: &Context<Self>) -> impl IntoElement {
+        let state = self.state.read(cx);
+        div()
+            .id("recommendations")
+            .max_h(px(160.))
+            .overflow_y_scroll()
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(ACCENT))
+                    .child("实验性搭配 · 双被动是否生效需在游戏中验证"),
+            )
+            .children(RECOMMENDATIONS.iter().enumerate().map(
+                |(index, &(name, reason, head, body))| {
+                    let armor = |id| {
+                        state
+                            .catalog
+                            .get_typed(id, ItemType::Armor)
+                            .filter(|item| player_usable(item))
+                    };
+                    let preset = armor(head).zip(armor(body)).map(|(h, b)| {
+                        loadout_domain::LoadoutPreset::from_intent(
+                            format!("recommended_{index}"),
+                            name,
+                            &loadout_domain::LoadoutIntent {
+                                head: SlotIntent::Set {
+                                    item: AppState::item_ref(h),
+                                },
+                                body: SlotIntent::Set {
+                                    item: AppState::item_ref(b),
+                                },
+                            },
+                            "",
+                        )
+                    });
+                    let summary = preset
+                        .as_ref()
+                        .map(|p| describe_preset_intent(p, &state.catalog))
+                        .unwrap_or_else(|| "目录缺少可用护甲，无法预览".to_string());
+                    let blocked = if state.body_locked() {
+                        Some("请先解锁身体")
+                    } else if !state.can_write() || state.save_in_flight {
+                        Some("请先打开可编辑的存档并等待保存完成")
+                    } else {
+                        None
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .py_2()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().text_sm().child(format!("{name} · {reason}")))
+                                .child(div().text_xs().text_color(rgb(MUTED)).child(summary)),
+                        )
+                        .child(
+                            Button::new(SharedString::from(format!("recommend-{index}")))
+                                .debug_selector(move || format!("recommend-{index}"))
+                                .label("预览")
+                                .disabled(blocked.is_some() || preset.is_none())
+                                .tooltip(blocked.unwrap_or("仅更改草稿，不写入存档"))
+                                .on_click(cx.listener(move |view, _, _, cx| {
+                                    if let Some(preset) = preset.clone() {
+                                        view.preview_preset(preset, cx);
+                                    }
+                                })),
+                        )
+                },
+            ))
+    }
+
     fn render_presets(&self, cx: &mut Context<Self>) -> Div {
         let state = self.state.read(cx);
         let dirty = state.is_dirty();
@@ -3080,6 +3187,19 @@ impl WorkspaceView {
                     .justify_between()
                     .child(div().text_sm().font_semibold().child("预设"))
                     .child(
+                        Button::new("recommended")
+                            .debug_selector(|| "recommended".into())
+                            .label(if self.show_recommended {
+                                "返回我的预设"
+                            } else {
+                                "推荐搭配"
+                            })
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.show_recommended = !view.show_recommended;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
                         Button::new("save-preset")
                             .debug_selector(|| "save-preset".into())
                             .label("保存当前配装")
@@ -3090,7 +3210,10 @@ impl WorkspaceView {
                             })),
                     ),
             )
-            .when(rows.is_empty(), |this| {
+            .when(self.show_recommended, |this| {
+                this.child(self.recommendations(cx))
+            })
+            .when(!self.show_recommended && rows.is_empty(), |this| {
                 this.child(
                     div()
                         .text_xs()
@@ -3105,77 +3228,83 @@ impl WorkspaceView {
                     .flex_col()
                     .max_h(px(120.0))
                     .overflow_y_scroll()
-                    .children(rows.into_iter().map(|(id, name, summary)| {
-                        let managing = self.managing_preset.as_ref() == Some(&id);
-                        let manage_id = id.clone();
-                        let selector = id.clone();
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_3()
-                            .py_2()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .min_w_0()
-                                    .gap_1()
-                                    .child(div().text_sm().child(name))
-                                    .child(div().text_xs().text_color(rgb(MUTED)).child(summary)),
-                            )
-                            .when(managing, |row| {
-                                row.children(
-                                    [
-                                        ("pin", "置顶", PresetEdit::Pin),
-                                        ("rename", "改名", PresetEdit::Rename),
-                                        ("overwrite", "覆盖", PresetEdit::Overwrite),
-                                        ("delete", "删除", PresetEdit::Delete),
-                                    ]
-                                    .into_iter()
-                                    .map(
-                                        |(key, label, edit)| {
-                                            let target = id.clone();
-                                            let selector = format!("{key}-{id}");
-                                            Button::new(SharedString::from(selector.clone()))
-                                                .debug_selector(move || selector.clone())
-                                                .label(label)
-                                                .ghost()
-                                                .disabled(edit == PresetEdit::Overwrite && !dirty)
-                                                .on_click(cx.listener(
-                                                    move |view, _, window, cx| {
-                                                        view.edit_preset(
-                                                            target.clone(),
-                                                            edit,
-                                                            window,
-                                                            cx,
-                                                        )
-                                                    },
-                                                ))
-                                        },
-                                    ),
+                    .children(rows.into_iter().filter(|_| !self.show_recommended).map(
+                        |(id, name, summary)| {
+                            let managing = self.managing_preset.as_ref() == Some(&id);
+                            let manage_id = id.clone();
+                            let selector = id.clone();
+                            div()
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .py_2()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .min_w_0()
+                                        .gap_1()
+                                        .child(div().text_sm().child(name))
+                                        .child(
+                                            div().text_xs().text_color(rgb(MUTED)).child(summary),
+                                        ),
                                 )
-                            })
-                            .child(
-                                Button::new(SharedString::from(format!("manage-{id}")))
-                                    .debug_selector(move || format!("manage-{selector}"))
-                                    .label(if managing { "收起" } else { "管理" })
-                                    .ghost()
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        view.managing_preset =
-                                            (!managing).then(|| manage_id.clone());
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                Button::new(SharedString::from(format!("apply-{id}")))
-                                    .label("应用")
-                                    .disabled(!has_snapshot)
-                                    .on_click(cx.listener(move |view, _, _, cx| {
-                                        view.apply_preset(&id, cx);
-                                    })),
-                            )
-                    })),
+                                .when(managing, |row| {
+                                    row.children(
+                                        [
+                                            ("pin", "置顶", PresetEdit::Pin),
+                                            ("rename", "改名", PresetEdit::Rename),
+                                            ("overwrite", "覆盖", PresetEdit::Overwrite),
+                                            ("delete", "删除", PresetEdit::Delete),
+                                        ]
+                                        .into_iter()
+                                        .map(
+                                            |(key, label, edit)| {
+                                                let target = id.clone();
+                                                let selector = format!("{key}-{id}");
+                                                Button::new(SharedString::from(selector.clone()))
+                                                    .debug_selector(move || selector.clone())
+                                                    .label(label)
+                                                    .ghost()
+                                                    .disabled(
+                                                        edit == PresetEdit::Overwrite && !dirty,
+                                                    )
+                                                    .on_click(cx.listener(
+                                                        move |view, _, window, cx| {
+                                                            view.edit_preset(
+                                                                target.clone(),
+                                                                edit,
+                                                                window,
+                                                                cx,
+                                                            )
+                                                        },
+                                                    ))
+                                            },
+                                        ),
+                                    )
+                                })
+                                .child(
+                                    Button::new(SharedString::from(format!("manage-{id}")))
+                                        .debug_selector(move || format!("manage-{selector}"))
+                                        .label(if managing { "收起" } else { "管理" })
+                                        .ghost()
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            view.managing_preset =
+                                                (!managing).then(|| manage_id.clone());
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    Button::new(SharedString::from(format!("apply-{id}")))
+                                        .label("应用")
+                                        .disabled(!has_snapshot)
+                                        .on_click(cx.listener(move |view, _, _, cx| {
+                                            view.apply_preset(&id, cx);
+                                        })),
+                                )
+                        },
+                    )),
             )
     }
 }
