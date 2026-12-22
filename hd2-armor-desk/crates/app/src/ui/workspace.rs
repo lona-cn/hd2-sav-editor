@@ -1928,11 +1928,12 @@ impl WorkspaceView {
                             .size(px(26.))
                             .items_center()
                             .justify_center()
-                            .text_color(rgb(MUTED))
-                            .hover(|style| style.text_color(rgb(TEXT)))
+                            .rounded_md()
+                            .hover(|style| style.bg(rgb(CARD_BORDER)))
                             .child(
                                 gpui_kit::svg()
                                     .data(include_bytes!("penguin.svg"))
+                                    .text_color(rgb(MUTED))
                                     .size(px(19.)),
                             )
                             .tooltip(|window, cx| {
