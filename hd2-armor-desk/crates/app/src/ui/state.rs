@@ -386,6 +386,22 @@ impl AppState {
             .or_else(|| self.snapshot.as_ref().and_then(Snapshot::body_id))
     }
 
+    pub fn slot_item(&self, slot: TargetSlot) -> Option<&loadout_domain::Item> {
+        let intent = self.draft.as_ref().map(|draft| match slot {
+            TargetSlot::Head => &draft.intent().head,
+            TargetSlot::Body => &draft.intent().body,
+        });
+        if let Some(SlotIntent::Set { item }) = intent {
+            return self.catalog.get(&item.item_key);
+        }
+        let snapshot = self.snapshot.as_ref()?;
+        let id = match slot {
+            TargetSlot::Head => snapshot.head_id(),
+            TargetSlot::Body => snapshot.body_id(),
+        }?;
+        self.item_by_id(id, Some(ItemType::Armor))
+    }
+
     fn slot_label(&self, slot: TargetSlot) -> String {
         let (intent, disk_id, prefer) = match slot {
             TargetSlot::Head => (

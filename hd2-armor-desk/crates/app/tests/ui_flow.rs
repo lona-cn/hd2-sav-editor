@@ -219,7 +219,7 @@ fn opening_a_save_populates_both_slot_cards(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn collected_body_armor_can_be_selected_for_the_head_slot(cx: &mut TestAppContext) {
+fn issue_3_collected_body_armor_can_be_selected_for_the_head_slot(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
     open(&view, &mut cx, "valid_baseline.bin");
@@ -240,6 +240,8 @@ fn collected_body_armor_can_be_selected_for_the_head_slot(cx: &mut TestAppContex
         (state.head_item_key(), state.status.clone())
     });
     assert_eq!(selected.as_deref(), Some("armor:0x01C2A674"));
+    render(&mut cx);
+    assert!(cx.debug_bounds("head-passive-armor:0x01C2A674").is_some());
     assert!(
         !status.is_error,
         "目录中的护甲应可被普通模式选择：{status:?}"

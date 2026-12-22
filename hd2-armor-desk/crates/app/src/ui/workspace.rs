@@ -1807,6 +1807,26 @@ impl WorkspaceView {
                     .truncate()
                     .child(label),
             )
+            .when_some(
+                state
+                    .slot_item(slot)
+                    .filter(|item| item.item_type == ItemType::Armor),
+                |card, item| {
+                    let mut parts = item.metadata.passive_tags.clone();
+                    parts.extend(item.metadata.passive_description.clone());
+                    let key = item.item_key.clone();
+                    let side = if is_head { "head" } else { "body" };
+                    card.when(!parts.is_empty(), |card| {
+                        card.child(
+                            div()
+                                .debug_selector(move || format!("{side}-passive-{key}"))
+                                .text_xs()
+                                .text_color(rgb(MUTED))
+                                .child(parts.join(" · ")),
+                        )
+                    })
+                },
+            )
             .child(
                 div()
                     .flex()
