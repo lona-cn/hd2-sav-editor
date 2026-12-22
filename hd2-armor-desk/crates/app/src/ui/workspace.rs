@@ -1956,6 +1956,7 @@ impl WorkspaceView {
         }
         let count = self.browser_entries.len();
         let filter = state.type_filter;
+        let favorites_only = state.favorites_only;
         let empty_catalog = state.catalog.is_empty();
         let locked = state.target_slot == TargetSlot::Body && state.body_locked();
         // GPUI 0.3.5 clears off-screen height hints when it measures a new width.
@@ -1993,6 +1994,19 @@ impl WorkspaceView {
                             .child(format!("{count} 件")),
                     )
                     .child(div().flex_1())
+                    .child(
+                        Button::new("favorites-only")
+                            .debug_selector(|| "favorites-only".into())
+                            .label("仅收藏")
+                            .toggled(favorites_only)
+                            .when(favorites_only, |button| button.primary())
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.state.update(cx, |state, cx| {
+                                    state.favorites_only = !state.favorites_only;
+                                    cx.notify();
+                                });
+                            })),
+                    )
                     .children(
                         [
                             ("全部", None),
@@ -2045,6 +2059,8 @@ impl WorkspaceView {
                                 .text_color(rgb(MUTED))
                                 .child(if empty_catalog {
                                     "装备库为空，请先导入装备目录。"
+                                } else if favorites_only {
+                                    "没有符合条件的收藏。关闭“仅收藏”可查看其他装备。"
                                 } else {
                                     "没有找到装备，试试其他名称或 ID。"
                                 }),
@@ -2085,6 +2101,7 @@ impl WorkspaceView {
         let disabled = locked || !usable || !state.can_write() || state.save_in_flight;
         let key = item.item_key.clone();
         let key_for_click = key.clone();
+        let favorite_key = key.clone();
         let details = format!(
             "{} · 0x{:08X} · {}",
             display_name(item),
@@ -2138,6 +2155,23 @@ impl WorkspaceView {
                             )
                         },
                     ),
+            )
+            .child(
+                Button::new(SharedString::from(format!("favorite-{key}")))
+                    .debug_selector(move || format!("favorite-row-{index}"))
+                    .ghost()
+                    .label(if item.favorite { "★" } else { "☆" })
+                    .tooltip(if item.favorite {
+                        "取消收藏"
+                    } else {
+                        "收藏"
+                    })
+                    .on_click(cx.listener(move |view, _, _, cx| {
+                        view.state.update(cx, |state, cx| {
+                            state.toggle_favorite(&favorite_key);
+                            cx.notify();
+                        });
+                    })),
             )
             .child(
                 Button::new(SharedString::from(format!("pick-{key}")))

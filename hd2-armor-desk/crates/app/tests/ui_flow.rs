@@ -1018,6 +1018,35 @@ fn stale_restore_receipt_does_not_replace_a_new_document(cx: &mut TestAppContext
     assert!(!busy, "旧任务完成后应释放忙碌状态");
 }
 #[gpui_kit::test]
+fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "favorite-row-0");
+    click(&mut cx, "favorites-only");
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        let items = state.browser_items();
+        assert_eq!(items.len(), 1);
+        assert!(items[0].favorite);
+        assert!(
+            AppState::new()
+                .catalog
+                .get(&items[0].item_key)
+                .unwrap()
+                .favorite
+        );
+        assert!(state.head_item_key().is_none());
+    });
+    click(&mut cx, "favorite-row-0");
+    render(&mut cx);
+    assert!(cx.debug_bounds("browser-row-0").is_none());
+    click(&mut cx, "favorites-only");
+    render(&mut cx);
+    assert!(cx.debug_bounds("browser-row-0").is_some());
+}
+
+#[gpui_kit::test]
 fn browser_renders_armor_passive_details(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

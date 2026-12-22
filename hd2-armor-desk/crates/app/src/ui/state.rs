@@ -199,6 +199,7 @@ pub struct AppState {
     /// Which slot the browser is choosing for.
     pub target_slot: TargetSlot,
     pub type_filter: Option<ItemType>,
+    pub favorites_only: bool,
 
     /// Monitoring.
     pub reader: StableReader,
@@ -297,6 +298,7 @@ impl AppState {
             body_query: String::new(),
             target_slot: TargetSlot::Head,
             type_filter: None,
+            favorites_only: false,
             reader: StableReader::default(),
             watching: false,
             last_disk_revision: None,
@@ -500,6 +502,18 @@ impl AppState {
         }
     }
 
+    pub fn toggle_favorite(&mut self, key: &str) {
+        let Some(item) = self.catalog.get(key) else {
+            return;
+        };
+        let mut updated = self.catalog.clone();
+        updated.set_favorite(key, !item.favorite);
+        match self.workspace.save_catalog(&updated) {
+            Ok(_) => self.catalog = updated,
+            Err(error) => self.status = StatusLine::error(format!("收藏更改未保存：{error}")),
+        }
+    }
+
     /// Items matching the browser query for the active target slot.
     pub fn browser_items(&self) -> Vec<&loadout_domain::Item> {
         let query = match self.target_slot {
@@ -508,7 +522,7 @@ impl AppState {
         };
         let filter = loadout_domain::SearchFilter {
             item_type: self.type_filter,
-            favorites_only: false,
+            favorites_only: self.favorites_only,
         };
         let mut items = self.catalog.search(query, &filter);
         // Prefer authoritative items first, then by name.
