@@ -3325,6 +3325,67 @@ impl WorkspaceView {
             ))
     }
 
+    fn paste_loadout(&self, window: &mut Window, cx: &mut Context<Self>) {
+        let code = cx
+            .read_from_clipboard()
+            .and_then(|c| c.text())
+            .unwrap_or_default();
+        let state = self.state.clone();
+        let current = state.read(cx);
+        let intent = match super::sharing::decode(&code, &current.catalog) {
+            Ok(intent) => intent,
+            Err(e) => {
+                window.push_notification(Notification::new().message(e), cx);
+                return;
+            }
+        };
+        let preview = loadout_domain::LoadoutPreset::from_intent("share", "分享配装", &intent, "");
+        let summary = describe_preset_intent(&preview, &current.catalog);
+        window.open_dialog(cx, move |d, _, _| {
+            let state = state.clone();
+            let code = code.clone();
+            d.title("预览分享配装")
+                .child(summary.clone())
+                .child("保持原值的部位保留当前选择。应用只修改草稿。")
+                .footer(
+                    DialogFooter::new().child(
+                        DialogAction::new().child(
+                            Button::new("ok")
+                                .label("应用到草稿")
+                                .debug_selector(|| "apply-loadout-code".into()),
+                        ),
+                    ),
+                )
+                .on_ok(move |_, window, cx| {
+                    let result = state.update(cx, |s, cx| {
+                        let mut next = super::sharing::decode(&code, &s.catalog)?;
+                        if !s.can_write() || s.save_in_flight {
+                            return Err("请打开可编辑的存档并等待保存完成");
+                        }
+                        if s.body_locked() && next.body.target_id().is_some() {
+                            return Err("请先解锁身体");
+                        }
+                        let draft = s.draft.as_mut().ok_or("请先打开存档")?;
+                        if matches!(next.head, SlotIntent::Keep) {
+                            next.head = draft.intent().head.clone();
+                        }
+                        if matches!(next.body, SlotIntent::Keep) {
+                            next.body = draft.intent().body.clone();
+                        }
+                        draft.apply_intent(next, "导入分享配装");
+                        s.refresh_diff();
+                        cx.notify();
+                        Ok(())
+                    });
+                    if let Err(e) = result {
+                        window.push_notification(Notification::new().message(e), cx);
+                        return false;
+                    }
+                    true
+                })
+        });
+    }
+
     fn render_presets(&self, cx: &mut Context<Self>) -> Div {
         let state = self.state.read(cx);
         let dirty = state.is_dirty();
@@ -3366,6 +3427,36 @@ impl WorkspaceView {
                                 view.show_recommended = !view.show_recommended;
                                 cx.notify();
                             })),
+                    )
+                    .child(
+                        Button::new("copy-loadout-code")
+                            .debug_selector(|| "copy-loadout-code".into())
+                            .label("复制分享码")
+                            .ghost()
+                            .disabled(!dirty)
+                            .on_click(cx.listener(|view, _, window, cx| {
+                                let Some(draft) = view.state.read(cx).draft.as_ref() else {
+                                    return;
+                                };
+                                let message = match super::sharing::encode(draft.intent()) {
+                                    Ok(code) => {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(code));
+                                        "已复制分享码"
+                                    }
+                                    Err(e) => e,
+                                };
+                                window.push_notification(Notification::new().message(message), cx);
+                            })),
+                    )
+                    .child(
+                        Button::new("paste-loadout-code")
+                            .debug_selector(|| "paste-loadout-code".into())
+                            .label("粘贴分享码")
+                            .ghost()
+                            .disabled(!has_snapshot)
+                            .on_click(
+                                cx.listener(|view, _, window, cx| view.paste_loadout(window, cx)),
+                            ),
                     )
                     .child(
                         Button::new("save-preset")

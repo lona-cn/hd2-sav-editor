@@ -1081,6 +1081,28 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_17_sharing_only_applies_after_confirmation(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "action-copy-body-id-to-head");
+    click(&mut cx, "toolbar-presets");
+    click(&mut cx, "copy-loadout-code");
+    let code = cx.update(|_, cx| cx.read_from_clipboard().unwrap().text().unwrap());
+    assert!(code.starts_with("HD2:1:AD3461392:-:"));
+    assert_eq!(code.len(), 26);
+    click(&mut cx, "action-undo");
+    click(&mut cx, "paste-loadout-code");
+    cx.update(|_, cx| assert!(!view.read(cx).state().read(cx).is_dirty()));
+    click(&mut cx, "apply-loadout-code");
+    cx.update(|_, cx| {
+        let state = view.read(cx).state().read(cx);
+        assert_eq!(state.head_item_key().as_deref(), Some("armor:0xD3461392"));
+        assert!(state.body_item_key().is_none());
+    });
+}
+
+#[gpui_kit::test]
 fn issue_16_local_preview_is_keyed_and_never_equips(cx: &mut TestAppContext) {
     let env = ScratchEnv::install();
     let images = env.root().join("armor_images");
