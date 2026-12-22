@@ -2866,6 +2866,16 @@ impl WorkspaceView {
                     )
                     .child(div().flex_1())
                     .child(
+                        Button::new("trial-notes")
+                            .debug_selector(|| "trial-notes".into())
+                            .label("实测记录")
+                            .ghost()
+                            .on_click(cx.listener(|view, _, window, cx| {
+                                let state = view.state.clone();
+                                state.update(cx, |s, cx| super::trials::open(s, window, cx));
+                            })),
+                    )
+                    .child(
                         Button::new("presets-toggle")
                             .debug_selector(|| "toolbar-presets".into())
                             .label("预设")

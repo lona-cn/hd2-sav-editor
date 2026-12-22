@@ -1081,6 +1081,70 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_18_versions_are_scoped_to_ordered_pair(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |s, cx| {
+            s.head_query = "0x1D60FC90".into();
+            cx.notify();
+        })
+    });
+    click(&mut cx, "pick-armor:0x1D60FC90");
+    let records = ["8.0", "8.1"].map(|version| {
+        serde_json::json!({
+            "pair":["armor:0x1D60FC90","armor:0xD3461392"], "version":version,
+            "date":"2026-12-22", "conditions":"solo", "notes":"", "result":"Uncertain"
+        })
+    });
+    std::fs::write(
+        env.root().join("trials.json"),
+        serde_json::to_vec(&records).unwrap(),
+    )
+    .unwrap();
+    click(&mut cx, "trial-notes");
+    render(&mut cx);
+    assert!(cx.debug_bounds("edit-trial-0").is_some() && cx.debug_bounds("edit-trial-1").is_some());
+    click(&mut cx, "save-trial");
+    click(&mut cx, "swap-armor");
+    click(&mut cx, "trial-notes");
+    render(&mut cx);
+    assert!(cx.debug_bounds("edit-trial-0").is_none() && cx.debug_bounds("edit-trial-1").is_none());
+}
+
+#[gpui_kit::test]
+fn issue_18_record_is_local_and_editable(cx: &mut TestAppContext) {
+    let env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "action-copy-body-id-to-head");
+    click(&mut cx, "trial-notes");
+    click(&mut cx, "trial-result-1");
+    click(&mut cx, "save-trial");
+    let path = env.root().join("trials.json");
+    let records =
+        || serde_json::from_slice::<serde_json::Value>(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(records()[0]["result"], "Observed");
+    click(&mut cx, "trial-notes");
+    click(&mut cx, "edit-trial-0");
+    click(&mut cx, "trial-result-2");
+    click(&mut cx, "save-trial");
+    assert_eq!(records()[0]["result"], "NotObserved");
+    click(&mut cx, "trial-notes");
+    click(&mut cx, "edit-trial-0");
+    click(&mut cx, "remove-trial");
+    click(&mut cx, "save-trial");
+    assert!(records().as_array().unwrap().is_empty());
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).state().read(cx).head_item_key().as_deref(),
+            Some("armor:0xD3461392")
+        )
+    });
+}
+
+#[gpui_kit::test]
 fn issue_17_sharing_only_applies_after_confirmation(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

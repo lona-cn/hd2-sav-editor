@@ -3,6 +3,7 @@
 mod artwork;
 mod sharing;
 pub mod state;
+mod trials;
 pub mod workspace;
 
 use gpui_kit::component::{Theme, ThemeMode};
