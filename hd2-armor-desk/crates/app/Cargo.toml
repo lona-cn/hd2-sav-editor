@@ -19,6 +19,7 @@ gpui-kit = { version = "0.6.4" }
 rfd = { version = "0.15.3", default-features = false }
 open = "5.4.4"
 serde.workspace = true
+serde_json.workspace = true
 sha2.workspace = true
 ureq = { version = "2.12.1", features = ["json", "proxy-from-env"] }
 

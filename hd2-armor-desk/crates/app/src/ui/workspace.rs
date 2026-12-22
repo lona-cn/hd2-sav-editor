@@ -204,6 +204,19 @@ impl PresetEdit {
     }
 }
 
+// Panel values in rating, speed, stamina regeneration order. See docs/ARMOR_DATA.md.
+fn armor_stats(key: &str) -> Option<[i32; 3]> {
+    static STATS: std::sync::OnceLock<std::collections::HashMap<String, [i32; 3]>> =
+        std::sync::OnceLock::new();
+    STATS
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("../../assets/armor_stats.json"))
+                .expect("内置护甲属性表格式错误")
+        })
+        .get(key)
+        .copied()
+}
+
 fn passive_labels(tags: &[String]) -> String {
     tags.iter()
         .map(|t| loadout_domain::catalog::passive_name(t))
@@ -2443,6 +2456,17 @@ impl WorkspaceView {
                     .gap_1()
                     .tooltip(move |window, cx| Tooltip::new(details.clone()).build(window, cx))
                     .child(div().text_sm().font_semibold().child(display_name(item)))
+                    .when(item.item_type == ItemType::Armor, |row| {
+                        let weight = item.metadata.weight_class.map(|w| w.label()).unwrap_or("重量未知");
+                        let (text, selector) = match armor_stats(&key) {
+                            Some([rating, speed, stamina]) => (format!("{weight} · 护甲评级 {rating} · 速度 {speed} · 耐力恢复 {stamina}"),format!("stats-{rating}-{speed}-{stamina}")),
+                            None => (format!("{weight} · 基础属性未知"), "stats-unknown".to_string()),
+                        };
+                        row.child(div().id(SharedString::from(format!("panel-{key}")))
+                            .text_xs().text_color(rgb(MUTED)).debug_selector(move || selector.clone())
+                            .tooltip(|window,cx| Tooltip::new("面板数值 · 2026-12-22.cce9772b · 不另加被动\nDionatha Goulart · https://github.com/DionathaGoulart/Helldivers-api\nThe Helldivers Wiki · https://helldivers.wiki.gg\n按装备键整理 · https://creativecommons.org/licenses/by-nc-sa/4.0/").build(window,cx))
+                            .child(text))
+                    })
                     .when(
                         !self.grouped && !item.metadata.passive_tags.is_empty(),
                         |this| {

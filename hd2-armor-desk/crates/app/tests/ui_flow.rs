@@ -1081,6 +1081,27 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_14_shows_panel_values_without_save(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    for (query, selector) in [
+        ("0x1D60FC90", "stats-50-550-125"),
+        ("0xD3461392", "stats-150-450-50"),
+        ("0xB513FD54", "stats-100-500-100"),
+        ("B-16", "stats-unknown"),
+    ] {
+        cx.update(|_, cx| {
+            view.read(cx).state().clone().update(cx, |s, cx| {
+                s.head_query = query.into();
+                cx.notify();
+            })
+        });
+        render(&mut cx);
+        assert!(cx.debug_bounds(selector).is_some(), "{query}");
+    }
+}
+
+#[gpui_kit::test]
 fn issue_13_weight_filter_combines_with_search(cx: &mut TestAppContext) {
     use loadout_domain::WeightClass::*;
     let _env = ScratchEnv::install();

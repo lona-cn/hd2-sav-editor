@@ -7,3 +7,9 @@
 132 件中有 34 件轻甲、56 件中甲、30 件重甲。未找到独立资料的 11 件特殊变体和 B-16 保持未知，选择“不限重量”可查看。运行时只按目录字段筛选，不依赖装备名称或被动推断。
 
 被动译名参考同一修订的中文 Wiki（[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)）；Personal Shield 沿用目录中的“个人护盾”。
+
+## 面板属性
+
+`crates/app/assets/armor_stats.json` 是独立的非商业资料表，依据 [Dionatha Goulart 的 Helldivers 2 Data API，2026-12-22.cce9772b](https://github.com/DionathaGoulart/Helldivers-api/blob/a59d26e4b7a8e32afc4f03e87a9103bf5ad007cb/data/v1/armors.json) 整理，原始资料来自 [The Helldivers Wiki 及其编辑者](https://helldivers.wiki.gg/wiki/Armor)。此数据表按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 共享，区别于程序代码的 MIT 许可。再分发含本表的版本请保留署名和许可。
+
+按英文全名和重量核对后转为装备键，仅取 `[armorRating, speed, staminaRegen]`。采用资料中的面板值（例如 B-01 评级 150 已含额外垫料），不再另加被动或头部效果。资料版本不是游戏补丁号，个别条目可能滞后，未核实的变体不复用标准型号数值。
