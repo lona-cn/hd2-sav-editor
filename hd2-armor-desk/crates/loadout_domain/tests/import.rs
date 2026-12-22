@@ -12,6 +12,21 @@ use loadout_domain::{
 };
 
 #[test]
+fn issue_12_search_bilingual_tags_without_changing_originals() {
+    let mut armor = Item::new(ItemType::Armor, 42, Classification::UserVerified);
+    armor.metadata.passive_tags = vec!["Engineering Kit".into(), "New Tag".into()];
+    let catalog = Catalog::from_items(vec![armor]).unwrap();
+    for query in ["工程包", "engineering kit", "工程包 New", "New Tag"] {
+        let matches = catalog.search(query, &Default::default());
+        assert_eq!(matches.len(), 1, "{query}");
+        assert_eq!(
+            matches[0].metadata.passive_tags,
+            ["Engineering Kit", "New Tag"]
+        );
+    }
+}
+
+#[test]
 fn issue_7_all_terms_must_match_the_same_item() {
     let mut armor = Item::new(ItemType::Armor, 123, Classification::UserVerified);
     armor.display_name = "FS-55".into();

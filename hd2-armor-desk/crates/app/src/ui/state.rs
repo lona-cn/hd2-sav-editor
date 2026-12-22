@@ -467,7 +467,13 @@ impl AppState {
                         .any(|other| tag.eq_ignore_ascii_case(other.trim()))
             })
             .collect::<Vec<_>>();
-        (!common.is_empty()).then(|| common.join("、"))
+        (!common.is_empty()).then(|| {
+            common
+                .into_iter()
+                .map(loadout_domain::catalog::passive_name)
+                .collect::<Vec<_>>()
+                .join("、")
+        })
     }
 
     fn slot_label(&self, slot: TargetSlot) -> String {

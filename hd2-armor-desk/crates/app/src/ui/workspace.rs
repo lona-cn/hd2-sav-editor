@@ -204,6 +204,13 @@ impl PresetEdit {
     }
 }
 
+fn passive_labels(tags: &[String]) -> String {
+    tags.iter()
+        .map(|t| loadout_domain::catalog::passive_name(t))
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
 const RECOMMENDATIONS: &[(&str, &str, u32, u32)] = &[
     (
         "生存容错",
@@ -2014,7 +2021,12 @@ impl WorkspaceView {
                     .slot_item(slot)
                     .filter(|item| item.item_type == ItemType::Armor),
                 |card, item| {
-                    let mut parts = item.metadata.passive_tags.clone();
+                    let mut parts: Vec<String> = item
+                        .metadata
+                        .passive_tags
+                        .iter()
+                        .map(|t| loadout_domain::catalog::passive_name(t).to_owned())
+                        .collect();
                     parts.extend(item.metadata.passive_description.clone());
                     let key = item.item_key.clone();
                     let side = if is_head { "head" } else { "body" };
@@ -2326,7 +2338,7 @@ impl WorkspaceView {
                 let name = if tags.is_empty() {
                     "无被动标签".to_string()
                 } else {
-                    tags.join(" · ")
+                    passive_labels(&tags)
                 };
                 let arrow = if open { "▾" } else { "▸" };
                 return div()
@@ -2408,7 +2420,21 @@ impl WorkspaceView {
                                     .debug_selector(move || format!("passive-name-{key}"))
                                     .text_xs()
                                     .text_color(rgb(MUTED))
-                                    .child(item.metadata.passive_tags.join(" · ")),
+                                    .child(
+                                        item.metadata
+                                            .passive_tags
+                                            .iter()
+                                            .map(|t| {
+                                                let zh = loadout_domain::catalog::passive_name(t);
+                                                if zh == t {
+                                                    t.clone()
+                                                } else {
+                                                    format!("{zh} · {t}")
+                                                }
+                                            })
+                                            .collect::<Vec<_>>()
+                                            .join("、"),
+                                    ),
                             )
                         },
                     )
@@ -3425,7 +3451,7 @@ fn describe_preset_intent(
             Some(entry) if !entry.metadata.passive_tags.is_empty() => format!(
                 "{}（{}）",
                 entry.label(),
-                entry.metadata.passive_tags.join("、")
+                passive_labels(&entry.metadata.passive_tags)
             ),
             _ => item.label(),
         },

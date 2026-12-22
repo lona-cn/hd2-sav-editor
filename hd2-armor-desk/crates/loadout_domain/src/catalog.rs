@@ -529,6 +529,11 @@ impl Catalog {
                 .iter()
                 .chain(&item.metadata.passive_tags)
                 .any(|text| normalize_text(text).contains(&normalized_query))
+                || item
+                    .metadata
+                    .passive_tags
+                    .iter()
+                    .any(|tag| passive_name(tag).contains(&normalized_query))
             {
                 return true;
             }
@@ -640,6 +645,49 @@ pub fn slot_for_offset(offset: u32) -> SlotObservation {
         OFFSET_CAPE => SlotObservation::Cape,
         OFFSET_BODY => SlotObservation::Body,
         _ => SlotObservation::Unknown,
+    }
+}
+
+/// Display names checked against Helldivers Wiki (CC BY-SA 4.0),
+/// https://helldivers.wiki.gg/zh/wiki/Armor_Passives?oldid=18814 .
+/// Personal Shield follows the bundled description. Never translate stored keys.
+pub fn passive_name(tag: &str) -> &str {
+    match tag.trim() {
+        "Acclimated" => "应变自如",
+        "Adreno-Defibrillator" => "肾上腺素除颤器",
+        "Advanced Filtration" => "高级过滤能力",
+        "Ballistic Padding" => "防弹内衬",
+        "Blunt-Force Mitigation" => "钝击创伤缓和",
+        "Concussive Padding, Grenadier" => "防震内衬（掷弹兵型）",
+        "Concussive Padding, Hazmat" => "防震内衬（防化型）",
+        "Concussive Padding, Reinforced" => "防震内衬（强化型）",
+        "Democracy Protects" => "民主护佑",
+        "Desert Stormer" => "沙漠突击者",
+        "Electrical Conduit" => "电路导管",
+        "Engineering Kit" => "工程包",
+        "Extra Padding" => "额外垫料",
+        "Feet First" => "护腿为上",
+        "Fortified" => "强化",
+        "Gunslinger" => "神枪手",
+        "Inflammable" => "易燃易爆",
+        "Integrated Explosives" => "集成炸药",
+        "Kinetic Displacement Mitigation" => "动能位移减缓",
+        "Med-Kit" => "急救包",
+        "Oxygenator" => "供氧器",
+        "Peak Physique" => "健壮体格",
+        "Personal Shield" => "个人护盾",
+        "Reduced Signature" => "隐迹潜踪",
+        "Reinforced Epaulettes" => "强化肩章",
+        "Rock Solid" => "坚如磐石",
+        "Scout" => "侦察",
+        "Servo-Assisted" => "伺服辅助",
+        "Siege-Ready" => "蓄势出击",
+        "Standard Issue" => "标准制式",
+        "Stationary Shroud" => "静止隐匿",
+        "Supplemental Adrenaline" => "肾上腺素补充剂",
+        "True Grit" => "坚韧不拔",
+        "Unflinching" => "毫不畏缩",
+        _ => tag,
     }
 }
 
