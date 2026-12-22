@@ -485,6 +485,12 @@ impl Catalog {
     pub fn search(&self, query: &str, filter: &SearchFilter) -> Vec<&Item> {
         let trimmed = query.trim();
         let normalized_query = normalize_text(trimmed);
+        let synonym = match normalized_query.as_str() {
+            "后座力" => Some("后坐力"),
+            "防爆" => Some("爆炸伤害抗性"),
+            "防电" => Some("电弧伤害抗性"),
+            _ => None,
+        };
         let hex_query = parse_hex_id(trimmed);
         let dec_query = parse_decimal_id(trimmed);
 
@@ -505,9 +511,17 @@ impl Catalog {
                 if item
                     .aliases
                     .iter()
-                    .any(|alias| normalize_text(alias).contains(&normalized_query))
+                    .chain(&item.metadata.passive_tags)
+                    .any(|text| normalize_text(text).contains(&normalized_query))
                 {
                     return true;
+                }
+                if let Some(description) = &item.metadata.passive_description {
+                    let text = normalize_text(description);
+                    if text.contains(&normalized_query) || synonym.is_some_and(|s| text.contains(s))
+                    {
+                        return true;
+                    }
                 }
                 // Model number without separators, e.g. `FS55` matching `FS-55`.
                 let compact = normalized_query.replace(['-', ' '], "");

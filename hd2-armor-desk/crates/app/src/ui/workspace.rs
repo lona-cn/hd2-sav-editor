@@ -251,7 +251,7 @@ impl WorkspaceView {
     ) -> Self {
         let state = cx.new(|_| AppState::new());
         let search_input =
-            cx.new(|cx| InputState::new(window, cx).placeholder("搜索护甲名称或 ID"));
+            cx.new(|cx| InputState::new(window, cx).placeholder("搜索护甲名称、功能或 ID"));
         let preset_name_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("预设名称，例如：双甲 · 蹂躏者"));
 
@@ -1995,7 +1995,7 @@ impl WorkspaceView {
                         }),
                     ),
             )
-            .child(Input::new(&self.search_input).aria_label("搜索装备名称或 ID"))
+            .child(Input::new(&self.search_input).aria_label("搜索护甲名称、功能或 ID"))
             .when(locked, |this| {
                 this.child(
                     div()

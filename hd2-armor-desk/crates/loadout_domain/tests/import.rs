@@ -12,6 +12,28 @@ use loadout_domain::{
 };
 
 #[test]
+fn search_matches_passive_text_tags_and_common_terms() {
+    let mut armor = Item::new(ItemType::Armor, 1, Classification::UserVerified);
+    armor.metadata.passive_description = Some("后坐力降低；爆炸伤害抗性提高。".into());
+    armor.metadata.passive_tags = vec!["Fortified".into()];
+    let mut arc = Item::new(ItemType::Armor, 2, Classification::UserVerified);
+    arc.metadata.passive_description = Some("电弧伤害抗性提高 95%。".into());
+    let plain = Item::new(ItemType::Armor, 3, Classification::UserVerified);
+    let catalog = Catalog::from_items(vec![armor, arc, plain]).unwrap();
+    for (query, id) in [
+        ("后坐力", 1),
+        ("fortified", 1),
+        ("后座力", 1),
+        ("防爆", 1),
+        ("防电", 2),
+    ] {
+        let matches = catalog.search(query, &Default::default());
+        assert_eq!(matches.len(), 1, "{query}");
+        assert_eq!(matches[0].id_u32, id, "{query}");
+    }
+}
+
+#[test]
 fn v2_import_keeps_metadata_and_respects_local_passives() {
     let mut armor = Item::new(ItemType::Armor, 0x6C1E_0EEC, Classification::UserVerified);
     armor.metadata.passive_tags = vec!["Personal Shield".into()];
