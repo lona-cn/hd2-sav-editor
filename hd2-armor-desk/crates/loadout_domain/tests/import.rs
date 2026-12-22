@@ -12,6 +12,23 @@ use loadout_domain::{
 };
 
 #[test]
+fn issue_7_all_terms_must_match_the_same_item() {
+    let mut armor = Item::new(ItemType::Armor, 123, Classification::UserVerified);
+    armor.display_name = "FS-55".into();
+    armor.aliases.push("Heavy Armor".into());
+    armor.metadata.passive_description = Some("爆炸伤害抗性提高".into());
+    let mut other = Item::new(ItemType::Armor, 234, Classification::UserVerified);
+    other.display_name = "FS-20".into();
+    let catalog = Catalog::from_items(vec![armor, other]).unwrap();
+    for query in [" FS   防爆 ", "防爆\tFS55", "123 Heavy Armor", "FS 55"] {
+        let items = catalog.search(query, &Default::default());
+        assert_eq!(items.len(), 1, "{query}");
+        assert_eq!(items[0].id_u32, 123);
+    }
+    assert!(catalog.search("FS20 防爆", &Default::default()).is_empty());
+}
+
+#[test]
 fn search_matches_passive_text_tags_and_common_terms() {
     let mut armor = Item::new(ItemType::Armor, 1, Classification::UserVerified);
     armor.metadata.passive_description = Some("后坐力降低；爆炸伤害抗性提高。".into());

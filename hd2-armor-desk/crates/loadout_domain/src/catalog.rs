@@ -478,12 +478,34 @@ impl Catalog {
         Ok(new_key)
     }
 
-    /// Search by name, alias, model number, 8-digit hex or decimal ID.
+    /// Search the full phrase or require every whitespace-separated term to match.
     ///
     /// Case-insensitive; common whitespace and hyphen differences are ignored for
     /// text, but ID matching is exact.
     pub fn search(&self, query: &str, filter: &SearchFilter) -> Vec<&Item> {
         let trimmed = query.trim();
+        let phrase = Self::term_matcher(trimmed);
+        let terms: Vec<_> = trimmed.split_whitespace().map(Self::term_matcher).collect();
+        let mut matches: Vec<&Item> = self
+            .items
+            .iter()
+            .filter(|item| filter.accepts(item))
+            .filter(|item| {
+                trimmed.is_empty()
+                    || phrase(item)
+                    || (terms.len() > 1 && terms.iter().all(|matches| matches(item)))
+            })
+            .collect();
+
+        matches.sort_by(|a, b| {
+            b.favorite
+                .cmp(&a.favorite)
+                .then_with(|| a.label().cmp(&b.label()))
+        });
+        matches
+    }
+
+    fn term_matcher(trimmed: &str) -> impl Fn(&Item) -> bool {
         let normalized_query = normalize_text(trimmed);
         let synonym = match normalized_query.as_str() {
             "后座力" => Some("后坐力"),
@@ -494,50 +516,34 @@ impl Catalog {
         let hex_query = parse_hex_id(trimmed);
         let dec_query = parse_decimal_id(trimmed);
 
-        let mut matches: Vec<&Item> = self
-            .items
-            .iter()
-            .filter(|item| filter.accepts(item))
-            .filter(|item| {
-                if trimmed.is_empty() {
+        let compact = normalized_query.replace(['-', ' '], "");
+        move |item| {
+            if hex_query == Some(item.id_u32) || dec_query == Some(item.id_u32) {
+                return true;
+            }
+            if normalize_text(&item.display_name).contains(&normalized_query) {
+                return true;
+            }
+            if item
+                .aliases
+                .iter()
+                .chain(&item.metadata.passive_tags)
+                .any(|text| normalize_text(text).contains(&normalized_query))
+            {
+                return true;
+            }
+            if let Some(description) = &item.metadata.passive_description {
+                let text = normalize_text(description);
+                if text.contains(&normalized_query) || synonym.is_some_and(|s| text.contains(s)) {
                     return true;
                 }
-                if hex_query == Some(item.id_u32) || dec_query == Some(item.id_u32) {
-                    return true;
-                }
-                if normalize_text(&item.display_name).contains(&normalized_query) {
-                    return true;
-                }
-                if item
-                    .aliases
-                    .iter()
-                    .chain(&item.metadata.passive_tags)
-                    .any(|text| normalize_text(text).contains(&normalized_query))
-                {
-                    return true;
-                }
-                if let Some(description) = &item.metadata.passive_description {
-                    let text = normalize_text(description);
-                    if text.contains(&normalized_query) || synonym.is_some_and(|s| text.contains(s))
-                    {
-                        return true;
-                    }
-                }
-                // Model number without separators, e.g. `FS55` matching `FS-55`.
-                let compact = normalized_query.replace(['-', ' '], "");
-                !compact.is_empty()
-                    && normalize_text(&item.display_name)
-                        .replace(['-', ' '], "")
-                        .contains(&compact)
-            })
-            .collect();
-
-        matches.sort_by(|a, b| {
-            b.favorite
-                .cmp(&a.favorite)
-                .then_with(|| a.label().cmp(&b.label()))
-        });
-        matches
+            }
+            // Model number without separators, e.g. `FS55` matching `FS-55`.
+            !compact.is_empty()
+                && normalize_text(&item.display_name)
+                    .replace(['-', ' '], "")
+                    .contains(&compact)
+        }
     }
 
     /// Export as CSV with the legacy column names, protecting against formula injection.
