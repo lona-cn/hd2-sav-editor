@@ -1081,6 +1081,32 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_8_expand_filtered_group_and_select_model(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |state, cx| {
+            state.head_query = "0x01C2A674".into();
+            cx.notify();
+        });
+    });
+    click(&mut cx, "group-passives");
+    render(&mut cx);
+    assert!(cx.debug_bounds("pick-armor:0x01C2A674").is_none());
+    assert!(cx.debug_bounds("passive-group-1").is_none());
+    click(&mut cx, "passive-group-0");
+    click(&mut cx, "pick-armor:0x01C2A674");
+    click(&mut cx, "group-passives");
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).state().read(cx).head_item_key().as_deref(),
+            Some("armor:0x01C2A674")
+        )
+    });
+}
+
+#[gpui_kit::test]
 fn browser_renders_armor_passive_details(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);

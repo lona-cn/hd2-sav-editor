@@ -102,12 +102,82 @@ fn legal_notice_section(
         )
 }
 
+#[derive(PartialEq)]
+enum BrowserRow {
+    Group {
+        tags: Vec<String>,
+        count: usize,
+        description: Option<String>,
+    },
+    Item {
+        kind: ItemType,
+        id: u32,
+        show_description: bool,
+    },
+}
+
+impl BrowserRow {
+    fn rows(
+        items: Vec<&loadout_domain::Item>,
+        grouped: bool,
+        expanded: &std::collections::BTreeSet<Vec<String>>,
+    ) -> Vec<Self> {
+        let row = |item: &loadout_domain::Item, show_description| Self::Item {
+            kind: item.item_type,
+            id: item.id_u32,
+            show_description,
+        };
+        if !grouped {
+            return items.into_iter().map(|item| row(item, true)).collect();
+        }
+        let mut groups = std::collections::BTreeMap::new();
+        for item in items {
+            let mut tags: Vec<_> = item
+                .metadata
+                .passive_tags
+                .iter()
+                .map(|t| t.trim().to_owned())
+                .filter(|t| !t.is_empty())
+                .collect();
+            tags.sort();
+            tags.dedup();
+            groups.entry(tags).or_insert_with(Vec::new).push(item);
+        }
+        let mut rows = Vec::new();
+        for (tags, members) in groups {
+            let description = members[0]
+                .metadata
+                .passive_description
+                .as_ref()
+                .filter(|text| {
+                    members
+                        .iter()
+                        .all(|m| m.metadata.passive_description.as_ref() == Some(text))
+                })
+                .cloned();
+            let show_description = description.is_none();
+            let open = expanded.contains(&tags);
+            rows.push(Self::Group {
+                tags,
+                count: members.len(),
+                description,
+            });
+            if open {
+                rows.extend(members.into_iter().map(|item| row(item, show_description)));
+            }
+        }
+        rows
+    }
+}
+
 pub struct WorkspaceView {
     state: Entity<AppState>,
     search_input: Entity<InputState>,
     preset_name_input: Entity<InputState>,
     browser_list: ListState,
-    browser_entries: Vec<(ItemType, u32)>,
+    browser_entries: Vec<BrowserRow>,
+    grouped: bool,
+    expanded: std::collections::BTreeSet<Vec<String>>,
     browser_width: gpui_kit::Pixels,
     show_tools: bool,
     show_presets: bool,
@@ -294,6 +364,8 @@ impl WorkspaceView {
             preset_name_input,
             browser_list: ListState::new(0, ListAlignment::Top, px(80.0)),
             browser_entries: Vec::new(),
+            grouped: false,
+            expanded: Default::default(),
             browser_width: px(0.0),
             show_tools: false,
             show_presets: false,
@@ -1943,18 +2015,15 @@ impl WorkspaceView {
 
     fn render_browser(&mut self, cx: &mut Context<Self>) -> Div {
         let state = self.state.read(cx);
-        let entries: Vec<_> = state
-            .browser_items()
-            .into_iter()
-            .map(|item| (item.item_type, item.id_u32))
-            .collect();
+        let items = state.browser_items();
+        let count = items.len();
+        let entries = BrowserRow::rows(items, self.grouped, &self.expanded);
         let entries_changed = entries != self.browser_entries;
         if entries_changed {
             self.browser_list
                 .reset_with_uniform_height(entries.len(), px(92.0));
             self.browser_entries = entries;
         }
-        let count = self.browser_entries.len();
         let filter = state.type_filter;
         let favorites_only = state.favorites_only;
         let empty_catalog = state.catalog.is_empty();
@@ -1994,6 +2063,17 @@ impl WorkspaceView {
                             .child(format!("{count} 件")),
                     )
                     .child(div().flex_1())
+                    .child(
+                        Button::new("group-passives")
+                            .debug_selector(|| "group-passives".into())
+                            .label("按被动分组")
+                            .toggled(self.grouped)
+                            .when(self.grouped, |button| button.primary())
+                            .on_click(cx.listener(|view, _, _, cx| {
+                                view.grouped = !view.grouped;
+                                cx.notify();
+                            })),
+                    )
                     .child(
                         Button::new("favorites-only")
                             .debug_selector(|| "favorites-only".into())
@@ -2083,8 +2163,49 @@ impl WorkspaceView {
 
     fn render_browser_row(&self, index: usize, cx: &Context<Self>) -> gpui_kit::AnyElement {
         let state = self.state.read(cx);
-        let Some(&(item_type, id)) = self.browser_entries.get(index) else {
-            return div().into_any_element();
+        let (item_type, id, show_description) = match self.browser_entries.get(index) {
+            None => return div().into_any_element(),
+            Some(BrowserRow::Item {
+                kind,
+                id,
+                show_description,
+            }) => (*kind, *id, *show_description),
+            Some(BrowserRow::Group {
+                tags,
+                count,
+                description,
+            }) => {
+                let tags = tags.clone();
+                let open = self.expanded.contains(&tags);
+                let name = if tags.is_empty() {
+                    "无被动标签".to_string()
+                } else {
+                    tags.join(" · ")
+                };
+                let arrow = if open { "▾" } else { "▸" };
+                return div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .p_2()
+                    .border_b_1()
+                    .border_color(rgb(CARD_BORDER))
+                    .child(
+                        Button::new(SharedString::from(format!("passive-group-{index}")))
+                            .debug_selector(move || format!("passive-group-{index}"))
+                            .label(format!("{arrow} {name} · {count} 件"))
+                            .on_click(cx.listener(move |view, _, _, cx| {
+                                if !view.expanded.remove(&tags) {
+                                    view.expanded.insert(tags.clone());
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .when_some(description.clone(), |row, text| {
+                        row.child(div().text_xs().text_color(rgb(MUTED)).child(text))
+                    })
+                    .into_any_element();
+            }
         };
         let Some(item) = state.catalog.get_typed(id, item_type) else {
             return div().into_any_element();
@@ -2132,18 +2253,24 @@ impl WorkspaceView {
                     .gap_1()
                     .tooltip(move |window, cx| Tooltip::new(details.clone()).build(window, cx))
                     .child(div().text_sm().font_semibold().child(display_name(item)))
-                    .when(!item.metadata.passive_tags.is_empty(), |this| {
-                        let key = key.clone();
-                        this.child(
-                            div()
-                                .debug_selector(move || format!("passive-name-{key}"))
-                                .text_xs()
-                                .text_color(rgb(MUTED))
-                                .child(item.metadata.passive_tags.join(" · ")),
-                        )
-                    })
+                    .when(
+                        !self.grouped && !item.metadata.passive_tags.is_empty(),
+                        |this| {
+                            let key = key.clone();
+                            this.child(
+                                div()
+                                    .debug_selector(move || format!("passive-name-{key}"))
+                                    .text_xs()
+                                    .text_color(rgb(MUTED))
+                                    .child(item.metadata.passive_tags.join(" · ")),
+                            )
+                        },
+                    )
                     .when_some(
-                        item.metadata.passive_description.as_ref(),
+                        item.metadata
+                            .passive_description
+                            .as_ref()
+                            .filter(|_| show_description),
                         |this, description| {
                             let key = key.clone();
                             this.child(
