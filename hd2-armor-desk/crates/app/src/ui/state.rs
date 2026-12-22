@@ -186,6 +186,7 @@ pub struct AppState {
     pub workspace: Workspace,
     pub catalog: Catalog,
     pub presets: PresetStore,
+    pub preset_error: Option<String>,
     pub draft: Option<Draft>,
     pub diff: Option<HumanReadableDiff>,
     pub status: StatusLine,
@@ -278,14 +279,26 @@ impl AppState {
             };
             (bundled_catalog, Some(status))
         };
-        let presets = workspace.load_presets().unwrap_or_default();
-        let status = catalog_status.unwrap_or_else(|| {
-            StatusLine::info(if catalog.is_empty() {
-                "目录为空：可点击“导入目录”选择 catalog.json、v2 JSON 或 CSV".to_string()
-            } else {
-                format!("已载入 {} 件物品", catalog.len())
-            })
-        });
+        let (presets, preset_error) = match workspace.load_presets() {
+            Ok(store) => (store, None),
+            Err(e) => (
+                PresetStore::default(),
+                Some(format!(
+                    "预设读取失败，已暂停保存。请恢复预设文件后重启：{e}"
+                )),
+            ),
+        };
+        let status = preset_error
+            .clone()
+            .map(StatusLine::error)
+            .or(catalog_status)
+            .unwrap_or_else(|| {
+                StatusLine::info(if catalog.is_empty() {
+                    "目录为空：可点击“导入目录”选择 catalog.json、v2 JSON 或 CSV".to_string()
+                } else {
+                    format!("已载入 {} 件物品", catalog.len())
+                })
+            });
 
         let recent_keys = workspace
             .setting("recent_items")
@@ -301,6 +314,7 @@ impl AppState {
             recent_only: false,
             catalog,
             presets,
+            preset_error,
             draft: None,
             diff: None,
             status,
@@ -415,7 +429,14 @@ impl AppState {
             TargetSlot::Head => snapshot.head_id(),
             TargetSlot::Body => snapshot.body_id(),
         }?;
-        self.item_by_id(id, Some(ItemType::Armor))
+        let armor = self.catalog.get_typed(id, ItemType::Armor);
+        if slot == TargetSlot::Body {
+            return armor;
+        }
+        match (armor, self.catalog.get_typed(id, ItemType::Helmet)) {
+            (Some(_), Some(_)) => None,
+            (armor, helmet) => armor.or(helmet),
+        }
     }
 
     pub fn swapped_intent(&self) -> Result<loadout_domain::LoadoutIntent, &'static str> {
@@ -457,9 +478,8 @@ impl AppState {
         }
         let common = head
             .metadata
-            .passive_tags
-            .iter()
-            .map(|tag| tag.trim())
+            .display_tags()
+            .into_iter()
             .filter(|tag| {
                 !tag.is_empty()
                     && body
@@ -479,26 +499,30 @@ impl AppState {
     }
 
     fn slot_label(&self, slot: TargetSlot) -> String {
-        let (intent, disk_id, prefer) = match slot {
+        if let Some(item) = self.slot_item(slot) {
+            return item.label();
+        }
+        let (intent, disk_id) = match slot {
             TargetSlot::Head => (
                 self.draft.as_ref().map(|draft| &draft.intent().head),
                 self.snapshot.as_ref().and_then(Snapshot::head_id),
-                Some(ItemType::Armor),
             ),
             TargetSlot::Body => (
                 self.draft.as_ref().map(|draft| &draft.intent().body),
                 self.snapshot.as_ref().and_then(Snapshot::body_id),
-                Some(ItemType::Armor),
             ),
         };
 
         match intent {
             Some(SlotIntent::Set { item }) => item.label(),
             _ => match disk_id {
-                Some(id) => match self.item_by_id(id, prefer) {
-                    Some(item) => item.label(),
-                    None => format!("未知装备 · 0x{id:08X}"),
-                },
+                Some(id)
+                    if slot == TargetSlot::Head
+                        && self.catalog.get_typed(id, ItemType::Armor).is_some() =>
+                {
+                    format!("类型不明确 · 0x{id:08X}，请选择装备")
+                }
+                Some(id) => format!("未知装备 · 0x{id:08X}"),
                 None => "未打开存档".to_string(),
             },
         }
@@ -554,6 +578,9 @@ impl AppState {
     }
 
     pub fn save_presets(&mut self, updated: PresetStore) -> Result<(), String> {
+        if let Some(error) = &self.preset_error {
+            return Err(error.clone());
+        }
         self.workspace
             .save_presets(&updated)
             .map_err(|e| e.to_string())?;
@@ -565,14 +592,16 @@ impl AppState {
         if self.recent_keys.first() == Some(&key) {
             return;
         }
-        self.recent_keys.retain(|old| old != &key);
-        self.recent_keys.insert(0, key);
-        self.recent_keys.truncate(10);
-        if let Err(error) = self
-            .workspace
-            .set_setting("recent_items", &self.recent_keys.join("\n"))
-        {
-            self.status = StatusLine::error(format!("装备已选择，但最近使用记录未保存：{error}"));
+        let mut next = self.recent_keys.clone();
+        next.retain(|old| old != &key);
+        next.insert(0, key);
+        next.truncate(10);
+        match self.workspace.set_setting("recent_items", &next.join("\n")) {
+            Ok(()) => self.recent_keys = next,
+            Err(error) => {
+                self.status =
+                    StatusLine::error(format!("装备已选择，但最近使用记录未保存：{error}"))
+            }
         }
     }
 

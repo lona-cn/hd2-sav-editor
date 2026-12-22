@@ -1167,11 +1167,61 @@ fn issue_17_sharing_only_applies_after_confirmation(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn review_sharing_two_slots_respects_lock(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    let intent = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            view.read(cx)
+                .state()
+                .read(cx)
+                .draft
+                .as_ref()
+                .unwrap()
+                .intent()
+                .clone()
+        })
+    };
+    for id in [
+        "toolbar-presets",
+        "recommended",
+        "recommend-0",
+        "copy-loadout-code",
+    ] {
+        click(&mut cx, id);
+    }
+    let expected = intent(&mut cx);
+    for id in ["action-undo", "paste-loadout-code", "apply-loadout-code"] {
+        click(&mut cx, id);
+    }
+    assert_eq!(intent(&mut cx), expected);
+    for id in [
+        "action-undo",
+        "action-copy-body-id-to-head",
+        "toggle-body-lock",
+    ] {
+        click(&mut cx, id);
+    }
+    let locked = intent(&mut cx);
+    assert_ne!(locked, expected);
+    click(&mut cx, "paste-loadout-code");
+    click(&mut cx, "apply-loadout-code");
+    assert_eq!(intent(&mut cx), locked);
+    cx.update(|_, cx| assert!(view.read(cx).state().read(cx).body_locked()));
+}
+
+#[gpui_kit::test]
 fn issue_16_local_preview_is_keyed_and_never_equips(cx: &mut TestAppContext) {
     let env = ScratchEnv::install();
     let images = env.root().join("armor_images");
     std::fs::create_dir_all(&images).unwrap();
     std::fs::write(images.join("armor-0xD3461392.png"), b"broken").unwrap();
+    std::fs::write(
+        images.join("armor-0x1D60FC90.png"),
+        include_bytes!("../assets/app-icon.png"),
+    )
+    .unwrap();
     let (view, mut cx) = build(cx);
     open(&view, &mut cx, "valid_baseline.bin");
     let search = |cx: &mut VisualTestContext, query: &str| {
@@ -1189,6 +1239,9 @@ fn issue_16_local_preview_is_keyed_and_never_equips(cx: &mut TestAppContext) {
     search(&mut cx, "0x1D60FC90");
     render(&mut cx);
     assert!(cx.debug_bounds("thumb-armor:0xD3461392").is_none());
+    click(&mut cx, "thumb-armor:0x1D60FC90");
+    click(&mut cx, "close-preview");
+    cx.update(|_, cx| assert!(!view.read(cx).state().read(cx).is_dirty()));
     click(&mut cx, "pick-armor:0x1D60FC90");
 }
 
@@ -1220,6 +1273,9 @@ fn issue_14_shows_panel_values_without_save(cx: &mut TestAppContext) {
         ("0xD3461392", "stats-150-450-50"),
         ("0xB513FD54", "stats-100-500-100"),
         ("B-16", "stats-unknown"),
+        ("0x4F7FB2BD", "stats-unknown"),
+        ("0x6351A9AA", "stats-unknown"),
+        ("0x6D30F386", "stats-unknown"),
     ] {
         cx.update(|_, cx| {
             view.read(cx).state().clone().update(cx, |s, cx| {
@@ -1295,6 +1351,131 @@ fn issue_11_recommendation_previews_and_undoes_both_slots(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn review_ambiguous_head_must_be_selected_explicitly(cx: &mut TestAppContext) {
+    use hd2_armor_desk::ui::state::TargetSlot;
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |s, cx| {
+            let id = s.snapshot.as_ref().unwrap().head_id().unwrap();
+            for kind in [ItemType::Helmet, ItemType::Armor] {
+                s.catalog
+                    .insert(Item::new(kind, id, Classification::UserVerified));
+            }
+            assert!(s.slot_item(TargetSlot::Head).is_none());
+            assert!(s.head_label().contains("类型不明确"));
+            assert!(s.swapped_intent().is_err());
+            cx.notify();
+        })
+    });
+    click(&mut cx, "action-copy-body-id-to-head");
+    cx.update(|_, cx| {
+        assert!(view
+            .read(cx)
+            .state()
+            .read(cx)
+            .head_label()
+            .contains("FS-55"))
+    });
+}
+
+#[test]
+fn review_typed_preset_ignores_same_id_helmet() {
+    let helmet = Item::new(ItemType::Helmet, 123, Classification::UserVerified);
+    let armor = Item::new(ItemType::Armor, 123, Classification::UserVerified);
+    let intent = loadout_domain::LoadoutIntent {
+        head: loadout_domain::SlotIntent::Set {
+            item: AppState::item_ref(&armor),
+        },
+        ..Default::default()
+    };
+    let preset = loadout_domain::LoadoutPreset::from_intent("a", "a", &intent, "now");
+    let catalog = Catalog::from_items(vec![helmet, armor]).unwrap();
+    assert!(loadout_domain::resolve_preset(&preset, &catalog).is_applicable());
+}
+
+#[gpui_kit::test]
+fn review_normalized_tags_group_search_and_warn_once(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |s, cx| {
+            let mut a = Item::new(ItemType::Armor, 0xD3461392, Classification::UserVerified);
+            a.metadata.passive_tags = vec![
+                " engineering kit ".into(),
+                "ENGINEERING KIT".into(),
+                " ".into(),
+            ];
+            let mut b = Item::new(ItemType::Armor, 123, Classification::UserVerified);
+            b.metadata.passive_tags = vec!["Engineering Kit".into()];
+            s.catalog = Catalog::from_items(vec![a, b]).unwrap();
+            assert_eq!(s.catalog.search("工程包", &Default::default()).len(), 2);
+            cx.notify();
+        })
+    });
+    click(&mut cx, "action-copy-body-id-to-head");
+    cx.update(|_, cx| {
+        assert_eq!(
+            view.read(cx).state().read(cx).shared_passives().as_deref(),
+            Some("工程包")
+        )
+    });
+    click(&mut cx, "group-passives");
+    render(&mut cx);
+    assert!(cx.debug_bounds("passive-group-0").is_some());
+    assert!(cx.debug_bounds("passive-group-1").is_none());
+}
+
+#[test]
+fn review_corrupt_presets_are_not_replaced() {
+    let env = ScratchEnv::install();
+    let ws = Workspace::open(env.root()).unwrap();
+    std::fs::write(ws.presets_path(), b"corrupt").unwrap();
+    let mut s = AppState::new();
+    assert!(s.status.is_error);
+    assert!(s.save_presets(Default::default()).is_err());
+    assert_eq!(std::fs::read(ws.presets_path()).unwrap(), b"corrupt");
+}
+
+#[test]
+fn review_reject_unreadable_sizes_before_replacing_presets_and_settings() {
+    let _env = ScratchEnv::install();
+    let mut s = AppState::new();
+    let mut store = s.presets.clone();
+    let mut p =
+        loadout_domain::LoadoutPreset::from_intent("a", "original", &Default::default(), "now");
+    store.upsert(p.clone()).unwrap();
+    s.save_presets(store.clone()).unwrap();
+    p.name = "甲".repeat(1_400_000);
+    store.upsert(p).unwrap();
+    assert!(s.save_presets(store).is_err());
+    assert_eq!(AppState::new().presets.get("a").unwrap().name, "original");
+    assert!(s
+        .workspace
+        .set_setting("too_big", &"a".repeat(1024 * 1024))
+        .is_err());
+}
+
+#[test]
+fn review_failed_recent_choice_retries_and_preserves_settings() {
+    let _env = ScratchEnv::install();
+    let mut s = AppState::new();
+    let path = s.workspace.settings_path();
+    let key = "armor:0xD3461392";
+    std::fs::write(&path, b"bad json").unwrap();
+    s.record_choice(key.into());
+    assert_eq!(std::fs::read(&path).unwrap(), b"bad json");
+    s.recent_only = true;
+    assert!(s.browser_items().is_empty());
+    std::fs::write(&path, br#"{"keep":"yes"}"#).unwrap();
+    s.record_choice(key.into());
+    assert_eq!(s.workspace.setting("keep").as_deref(), Some("yes"));
+    assert_eq!(s.workspace.setting("recent_items").as_deref(), Some(key));
+}
+
+#[gpui_kit::test]
 fn issue_10_manage_presets_without_changing_draft(cx: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(cx);
@@ -1313,6 +1494,31 @@ fn issue_10_manage_presets_without_changing_draft(cx: &mut TestAppContext) {
     click(&mut cx, "manage-two");
     click(&mut cx, "pin-two");
     assert_eq!(AppState::new().presets.presets()[0].preset_id, "two");
+    click(&mut cx, "manage-two");
+    click(&mut cx, "rename-two");
+    click(&mut cx, "rename-input");
+    cx.simulate_keystrokes("ctrl-a n e w");
+    click(&mut cx, "confirm-preset-edit");
+    assert_eq!(AppState::new().presets.get("two").unwrap().name, "new");
+    for id in [
+        "recommended",
+        "recommend-0",
+        "recommended",
+        "manage-two",
+        "overwrite-two",
+        "confirm-preset-edit",
+    ] {
+        click(&mut cx, id);
+    }
+    assert_eq!(
+        AppState::new().presets.get("two").unwrap().body.target_id(),
+        Some(0x1C6C05FA)
+    );
+    click(&mut cx, "manage-two");
+    click(&mut cx, "delete-two");
+    cx.update(|window, cx| window.close_dialog(cx));
+    cx.run_until_parked();
+    assert_eq!(AppState::new().presets.get("two").unwrap().name, "new");
     click(&mut cx, "manage-two");
     click(&mut cx, "delete-two");
     assert!(AppState::new().presets.get("two").is_some());

@@ -90,6 +90,18 @@ pub struct Metadata {
 }
 
 impl Metadata {
+    /// Keep the original catalog untouched; normalize known tags only for display and grouping.
+    pub fn display_tags(&self) -> Vec<&str> {
+        let mut tags: Vec<&str> = Vec::new();
+        for tag in &self.passive_tags {
+            let tag = tag.trim();
+            if !tag.is_empty() && !tags.iter().any(|t| tag.eq_ignore_ascii_case(t)) {
+                tags.push(passive_translation(tag).map_or(tag, |(en, _)| en));
+            }
+        }
+        tags
+    }
+
     /// Preserve local values and never pair a custom passive with another effect.
     pub fn fill_missing(&mut self, source: &Self) {
         self.weight_class = self.weight_class.or(source.weight_class);
@@ -652,7 +664,14 @@ pub fn slot_for_offset(offset: u32) -> SlotObservation {
 /// https://helldivers.wiki.gg/zh/wiki/Armor_Passives?oldid=18814 .
 /// Personal Shield follows the bundled description. Never translate stored keys.
 pub fn passive_name(tag: &str) -> &str {
-    match tag.trim() {
+    passive_translation(tag).map_or(tag.trim(), |(_, zh)| zh)
+}
+
+fn passive_translation(tag: &str) -> Option<(&'static str, &'static str)> {
+    macro_rules! names {
+        ($($english:literal => $chinese:literal,)+) => { &[$(($english, $chinese)),+] };
+    }
+    const LABELS: &[(&str, &str)] = names! {
         "Acclimated" => "应变自如",
         "Adreno-Defibrillator" => "肾上腺素除颤器",
         "Advanced Filtration" => "高级过滤能力",
@@ -687,8 +706,11 @@ pub fn passive_name(tag: &str) -> &str {
         "Supplemental Adrenaline" => "肾上腺素补充剂",
         "True Grit" => "坚韧不拔",
         "Unflinching" => "毫不畏缩",
-        _ => tag,
-    }
+    };
+    LABELS
+        .iter()
+        .copied()
+        .find(|(en, _)| tag.trim().eq_ignore_ascii_case(en))
 }
 
 /// Normalize text for searching: trim, lowercase, collapse internal whitespace.

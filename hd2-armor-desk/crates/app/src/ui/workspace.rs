@@ -134,13 +134,11 @@ impl BrowserRow {
         for item in items {
             let mut tags: Vec<_> = item
                 .metadata
-                .passive_tags
-                .iter()
-                .map(|t| t.trim().to_owned())
-                .filter(|t| !t.is_empty())
+                .display_tags()
+                .into_iter()
+                .map(str::to_owned)
                 .collect();
             tags.sort();
-            tags.dedup();
             groups.entry(tags).or_insert_with(Vec::new).push(item);
         }
         let mut rows = Vec::new();
@@ -217,9 +215,9 @@ fn armor_stats(key: &str) -> Option<[i32; 3]> {
         .copied()
 }
 
-fn passive_labels(tags: &[String]) -> String {
-    tags.iter()
-        .map(|t| loadout_domain::catalog::passive_name(t))
+fn passive_labels<'a>(tags: impl IntoIterator<Item = &'a str>) -> String {
+    tags.into_iter()
+        .map(loadout_domain::catalog::passive_name)
         .collect::<Vec<_>>()
         .join(" · ")
 }
@@ -1520,7 +1518,11 @@ impl WorkspaceView {
             dialog
                 .title(format!("{verb}预设“{name}”"))
                 .when(action == PresetEdit::Rename, |d| {
-                    d.child(Input::new(&input).aria_label("新预设名称"))
+                    d.child(
+                        div()
+                            .debug_selector(|| "rename-input".into())
+                            .child(Input::new(&input).aria_label("新预设名称")),
+                    )
                 })
                 .footer(
                     DialogFooter::new().child(
@@ -2038,11 +2040,16 @@ impl WorkspaceView {
                 |card, item| {
                     let mut parts: Vec<String> = item
                         .metadata
-                        .passive_tags
-                        .iter()
+                        .display_tags()
+                        .into_iter()
                         .map(|t| loadout_domain::catalog::passive_name(t).to_owned())
                         .collect();
-                    parts.extend(item.metadata.passive_description.clone());
+                    parts.extend(
+                        item.metadata
+                            .passive_description
+                            .clone()
+                            .filter(|s| !s.trim().is_empty()),
+                    );
                     let key = item.item_key.clone();
                     let side = if is_head { "head" } else { "body" };
                     card.when(!parts.is_empty(), |card| {
@@ -2389,7 +2396,7 @@ impl WorkspaceView {
                         .map(|[r, s, t]| format!("评级 {r} · 速度 {s} · 耐力恢复 {t}"))
                         .unwrap_or_else(|| "基础属性未知".into());
                     let passive = item
-                        .map(|i| passive_labels(&i.metadata.passive_tags))
+                        .map(|i| passive_labels(i.metadata.display_tags()))
                         .unwrap_or_default();
                     div()
                         .flex_1()
@@ -2413,6 +2420,7 @@ impl WorkspaceView {
             dialog
                 .title("装备对比")
                 .width(px(720.))
+                .child("属性来自 2026-12-22 资料快照，非同一游戏版本实测，部分数值可能已过时。")
                 .child(
                     div()
                         .flex()
@@ -2461,7 +2469,7 @@ impl WorkspaceView {
                 let name = if tags.is_empty() {
                     "无被动标签".to_string()
                 } else {
-                    passive_labels(&tags)
+                    passive_labels(tags.iter().map(String::as_str))
                 };
                 let arrow = if open { "▾" } else { "▸" };
                 return div()
@@ -2539,16 +2547,16 @@ impl WorkspaceView {
                     .when(item.item_type == ItemType::Armor, |row| {
                         let weight = item.metadata.weight_class.map(|w| w.label()).unwrap_or("重量未知");
                         let (text, selector) = match armor_stats(&key) {
-                            Some([rating, speed, stamina]) => (format!("{weight} · 护甲评级 {rating} · 速度 {speed} · 耐力恢复 {stamina}"),format!("stats-{rating}-{speed}-{stamina}")),
+                            Some([rating, speed, stamina]) => (format!("{weight} · 护甲评级 {rating} · 速度 {speed} · 耐力恢复 {stamina} · 资料快照"),format!("stats-{rating}-{speed}-{stamina}")),
                             None => (format!("{weight} · 基础属性未知"), "stats-unknown".to_string()),
                         };
                         row.child(div().id(SharedString::from(format!("panel-{key}")))
                             .text_xs().text_color(rgb(MUTED)).debug_selector(move || selector.clone())
-                            .tooltip(|window,cx| Tooltip::new("面板数值 · 2026-12-22.cce9772b · 不另加被动\nDionatha Goulart · https://github.com/DionathaGoulart/Helldivers-api\nThe Helldivers Wiki · https://helldivers.wiki.gg\n按装备键整理 · https://creativecommons.org/licenses/by-nc-sa/4.0/").build(window,cx))
+                            .tooltip(|window,cx| Tooltip::new("资料快照 2026-12-22.cce9772b · 不另加被动\n非同一游戏版本实测，部分数值可能已过时。\nDionatha Goulart · https://github.com/DionathaGoulart/Helldivers-api\nThe Helldivers Wiki · https://helldivers.wiki.gg\n按装备键整理 · https://creativecommons.org/licenses/by-nc-sa/4.0/").build(window,cx))
                             .child(text))
                     })
                     .when(
-                        !self.grouped && !item.metadata.passive_tags.is_empty(),
+                        !self.grouped && !item.metadata.display_tags().is_empty(),
                         |this| {
                             let key = key.clone();
                             this.child(
@@ -2557,13 +2565,11 @@ impl WorkspaceView {
                                     .text_xs()
                                     .text_color(rgb(MUTED))
                                     .child(
-                                        item.metadata
-                                            .passive_tags
-                                            .iter()
+                                        item.metadata.display_tags().into_iter()
                                             .map(|t| {
                                                 let zh = loadout_domain::catalog::passive_name(t);
                                                 if zh == t {
-                                                    t.clone()
+                                                    t.to_owned()
                                                 } else {
                                                     format!("{zh} · {t}")
                                                 }
@@ -3473,7 +3479,7 @@ impl WorkspaceView {
                             .debug_selector(|| "save-preset".into())
                             .label("保存当前配装")
                             .ghost()
-                            .disabled(!dirty)
+                            .disabled(!dirty || state.preset_error.is_some())
                             .on_click(cx.listener(|view, _, window, cx| {
                                 view.open_preset_dialog(window, cx);
                             })),
@@ -3484,10 +3490,12 @@ impl WorkspaceView {
             })
             .when(!self.show_recommended && rows.is_empty(), |this| {
                 this.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(MUTED))
-                        .child("还没有预设。选择装备后可保存当前配装。"),
+                    div().text_xs().text_color(rgb(MUTED)).child(
+                        state
+                            .preset_error
+                            .clone()
+                            .unwrap_or_else(|| "还没有预设。选择装备后可保存当前配装。".into()),
+                    ),
                 )
             })
             .child(
@@ -3691,10 +3699,10 @@ fn describe_preset_intent(
     let slot = |intent: &SlotIntent| match intent {
         SlotIntent::Keep => "保持原值".to_string(),
         SlotIntent::Set { item } => match catalog.get(&item.item_key) {
-            Some(entry) if !entry.metadata.passive_tags.is_empty() => format!(
+            Some(entry) if !entry.metadata.display_tags().is_empty() => format!(
                 "{}（{}）",
                 entry.label(),
-                passive_labels(&entry.metadata.passive_tags)
+                passive_labels(entry.metadata.display_tags())
             ),
             _ => item.label(),
         },

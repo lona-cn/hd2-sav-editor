@@ -111,7 +111,7 @@ pub fn open(state: &AppState, window: &mut Window, cx: &mut App) {
             return;
         }
     };
-    let labels = ["游戏版本", "测试日期", "测试条件", "备注"];
+    let labels = ["游戏版本", "测试日期（默认 UTC）", "测试条件", "备注"];
     let form = Form {
         fields: labels.map(|label| cx.new(|cx| InputState::new(window, cx).placeholder(label))),
         editing: Rc::new(Cell::new(None)),

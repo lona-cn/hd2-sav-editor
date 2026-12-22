@@ -1260,7 +1260,6 @@
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
-        "weight_class": "medium",
         "passive_tags": [
           "Extra Padding"
         ],
@@ -1650,7 +1649,6 @@
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
-        "weight_class": "medium",
         "passive_tags": [
           "Extra Padding"
         ],
@@ -1747,7 +1745,6 @@
       "classification": "user_verified",
       "favorite": false,
       "metadata": {
-        "weight_class": "medium",
         "passive_tags": [
           "Extra Padding"
         ],

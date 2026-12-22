@@ -290,12 +290,11 @@ pub fn resolve_preset(preset: &LoadoutPreset, catalog: &Catalog) -> PresetResolu
         let SlotIntent::Set { item } = intent else {
             continue;
         };
+        if catalog.get_typed(item.id_u32, item.item_type).is_some() {
+            continue;
+        }
         match catalog.by_id(item.id_u32).first() {
-            Some(present) => {
-                if present.item_type != item.item_type {
-                    retyped.push((item.clone(), present.item_type));
-                }
-            }
+            Some(present) => retyped.push((item.clone(), present.item_type)),
             None => missing.push(item.clone()),
         }
     }

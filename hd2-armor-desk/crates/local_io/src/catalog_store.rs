@@ -13,6 +13,16 @@ use crate::monitor::{iso_stamp, read_bounded};
 const MAX_PRESET_BYTES: usize = 4 * 1024 * 1024;
 const MAX_SETTINGS_BYTES: usize = 1024 * 1024;
 
+fn write_document(path: &Path, json: &str, limit: usize) -> Result<(), StoreError> {
+    if json.len() > limit {
+        return Err(StoreError::Write(format!(
+            "内容超过 {} MiB 上限，未覆盖原文件",
+            limit / 1024 / 1024
+        )));
+    }
+    atomic_write(path, json.as_bytes())
+}
+
 /// Failure while reading or writing a workspace document.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum StoreError {
@@ -111,7 +121,10 @@ impl Workspace {
     /// Load the catalog, or an empty catalog when the file does not exist.
     pub fn load_catalog(&self) -> Result<Catalog, StoreError> {
         let path = self.catalog_path();
-        if !path.is_file() {
+        if !path
+            .try_exists()
+            .map_err(|e| StoreError::Read(e.to_string()))?
+        {
             return Ok(Catalog::default());
         }
         let bytes = read_bounded(&path, MAX_IMPORT_BYTES).map_err(StoreError::Read)?;
@@ -122,10 +135,14 @@ impl Workspace {
 
     /// Save the catalog atomically.
     pub fn save_catalog(&self, catalog: &Catalog) -> Result<(), StoreError> {
-        if catalog.is_empty() && self.catalog_path().is_file() {
+        if self
+            .catalog_path()
+            .try_exists()
+            .map_err(|e| StoreError::Read(e.to_string()))?
+        {
             // Refuse to replace a non-empty catalog with an empty one.
             let existing = self.load_catalog()?;
-            if !existing.is_empty() {
+            if catalog.is_empty() && !existing.is_empty() {
                 return Err(StoreError::RefuseToClobber(
                     self.catalog_path().display().to_string(),
                 ));
@@ -134,13 +151,16 @@ impl Workspace {
         let json = catalog
             .to_document_json(&iso_stamp())
             .map_err(StoreError::Parse)?;
-        atomic_write(&self.catalog_path(), json.as_bytes())
+        write_document(&self.catalog_path(), &json, MAX_IMPORT_BYTES)
     }
 
     /// Load presets, or an empty store.
     pub fn load_presets(&self) -> Result<PresetStore, StoreError> {
         let path = self.presets_path();
-        if !path.is_file() {
+        if !path
+            .try_exists()
+            .map_err(|e| StoreError::Read(e.to_string()))?
+        {
             return Ok(PresetStore::default());
         }
         let bytes = read_bounded(&path, MAX_PRESET_BYTES).map_err(StoreError::Read)?;
@@ -151,8 +171,9 @@ impl Workspace {
 
     /// Save presets atomically.
     pub fn save_presets(&self, presets: &PresetStore) -> Result<(), StoreError> {
+        self.load_presets()?;
         let json = presets.to_json().map_err(StoreError::Parse)?;
-        atomic_write(&self.presets_path(), json.as_bytes())
+        write_document(&self.presets_path(), &json, MAX_PRESET_BYTES)
     }
 
     /// Copy an imported source document into the workspace for auditing.
@@ -181,18 +202,23 @@ impl Workspace {
 
     /// Write a settings value.
     pub fn set_setting(&self, key: &str, value: &str) -> Result<(), StoreError> {
-        let mut map: serde_json::Map<String, serde_json::Value> =
-            read_bounded(&self.settings_path(), MAX_SETTINGS_BYTES)
-                .ok()
-                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-                .unwrap_or_default();
+        let path = self.settings_path();
+        let mut map: serde_json::Map<String, serde_json::Value> = if path
+            .try_exists()
+            .map_err(|e| StoreError::Read(e.to_string()))?
+        {
+            let bytes = read_bounded(&path, MAX_SETTINGS_BYTES).map_err(StoreError::Read)?;
+            serde_json::from_slice(&bytes).map_err(|e| StoreError::Parse(e.to_string()))?
+        } else {
+            Default::default()
+        };
         map.insert(
             key.to_string(),
             serde_json::Value::String(value.to_string()),
         );
         let json = serde_json::to_string_pretty(&serde_json::Value::Object(map))
             .map_err(|error| StoreError::Parse(error.to_string()))?;
-        atomic_write(&self.settings_path(), json.as_bytes())
+        write_document(&path, &json, MAX_SETTINGS_BYTES)
     }
 
     /// List existing backups, newest first.
