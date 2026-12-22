@@ -195,6 +195,13 @@ impl PresetStore {
         Ok(())
     }
 
+    /// Move this preset first, preserving the order of the others on disk.
+    pub fn move_to_top(&mut self, id: &str) {
+        if let Some(index) = self.presets.iter().position(|p| p.preset_id == id) {
+            self.presets[..=index].rotate_right(1);
+        }
+    }
+
     /// Remove a preset by id.
     pub fn remove(&mut self, preset_id: &str) -> bool {
         let before = self.presets.len();

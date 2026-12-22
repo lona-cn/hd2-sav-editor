@@ -170,6 +170,40 @@ impl BrowserRow {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum PresetEdit {
+    Rename,
+    Overwrite,
+    Delete,
+    Pin,
+}
+
+impl PresetEdit {
+    fn apply(self, state: &mut AppState, id: &str, name: &str) -> Result<(), String> {
+        let mut store = state.presets.clone();
+        let mut preset = store.get(id).cloned().ok_or("预设不存在")?;
+        match self {
+            Self::Pin => store.move_to_top(id),
+            Self::Delete => {
+                store.remove(id);
+            }
+            Self::Rename | Self::Overwrite => {
+                if self == Self::Rename {
+                    preset.name = name.trim().to_owned();
+                } else {
+                    let current =
+                        preset_from_draft(state, &preset.name, id).ok_or("请先选择装备")?;
+                    preset.head = current.head;
+                    preset.body = current.body;
+                }
+                preset.updated_at = local_io::now_stamp();
+                store.upsert(preset)?;
+            }
+        }
+        state.save_presets(store)
+    }
+}
+
 pub struct WorkspaceView {
     state: Entity<AppState>,
     search_input: Entity<InputState>,
@@ -181,6 +215,7 @@ pub struct WorkspaceView {
     browser_width: gpui_kit::Pixels,
     show_tools: bool,
     show_presets: bool,
+    managing_preset: Option<String>,
     _subscriptions: Vec<Subscription>,
     legal_acknowledgement_required: bool,
     pending_initial_path: Option<PathBuf>,
@@ -369,6 +404,7 @@ impl WorkspaceView {
             browser_width: px(0.0),
             show_tools: false,
             show_presets: false,
+            managing_preset: None,
             legal_acknowledgement_required: !acknowledged,
             pending_initial_path: None,
             _subscriptions: subscriptions,
@@ -1395,6 +1431,67 @@ impl WorkspaceView {
         });
     }
 
+    fn edit_preset(
+        &mut self,
+        id: String,
+        action: PresetEdit,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.managing_preset = None;
+        cx.notify();
+        let state = self.state.clone();
+        let Some(name) = state.read(cx).presets.get(&id).map(|p| p.name.clone()) else {
+            return;
+        };
+        let verb = match action {
+            PresetEdit::Pin => {
+                state.update(cx, |s, cx| {
+                    if let Err(e) = action.apply(s, &id, "") {
+                        s.status = StatusLine::error(e);
+                    }
+                    cx.notify();
+                });
+                return;
+            }
+            PresetEdit::Rename => "重命名",
+            PresetEdit::Overwrite => "用当前配装覆盖",
+            PresetEdit::Delete => "删除",
+        };
+        let input = cx.new(|cx| InputState::new(window, cx));
+        input.update(cx, |i, cx| i.set_value(name.clone(), window, cx));
+        window.open_dialog(cx, move |dialog, _, _| {
+            let (input, state, id) = (input.clone(), state.clone(), id.clone());
+            dialog
+                .title(format!("{verb}预设“{name}”"))
+                .when(action == PresetEdit::Rename, |d| {
+                    d.child(Input::new(&input).aria_label("新预设名称"))
+                })
+                .footer(
+                    DialogFooter::new().child(
+                        DialogAction::new().child(
+                            Button::new("ok")
+                                .debug_selector(|| "confirm-preset-edit".into())
+                                .label(verb),
+                        ),
+                    ),
+                )
+                .on_ok(move |_, window, cx| {
+                    let new_name = input.read(cx).value().to_string();
+                    let result = state.update(cx, |s, cx| {
+                        let result = action.apply(s, &id, &new_name);
+                        cx.notify();
+                        result
+                    });
+                    if let Err(e) = result {
+                        window.push_notification(Notification::new().message(e), cx);
+                        return false;
+                    }
+                    true
+                })
+        });
+    }
+
     /// Open the preset dialog.
     fn open_preset_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let state_entity = self.state.clone();
@@ -1425,12 +1522,11 @@ impl WorkspaceView {
                             cx.notify();
                             return false;
                         };
-                        if let Err(error) = state.presets.upsert(preset.clone()) {
-                            state.status = StatusLine::error(error);
-                            cx.notify();
-                            return false;
-                        }
-                        if let Err(error) = state.workspace.save_presets(&state.presets) {
+                        let mut store = state.presets.clone();
+                        if let Err(error) = store
+                            .upsert(preset.clone())
+                            .and_then(|_| state.save_presets(store))
+                        {
                             state.status = StatusLine::error(error.to_string());
                             cx.notify();
                             return false;
@@ -2966,7 +3062,7 @@ impl WorkspaceView {
                 (
                     preset.preset_id.clone(),
                     preset.name.clone(),
-                    describe_preset_intent(preset),
+                    describe_preset_intent(preset, &state.catalog),
                 )
             })
             .collect();
@@ -3010,6 +3106,9 @@ impl WorkspaceView {
                     .max_h(px(120.0))
                     .overflow_y_scroll()
                     .children(rows.into_iter().map(|(id, name, summary)| {
+                        let managing = self.managing_preset.as_ref() == Some(&id);
+                        let manage_id = id.clone();
+                        let selector = id.clone();
                         div()
                             .flex()
                             .items_center()
@@ -3024,6 +3123,49 @@ impl WorkspaceView {
                                     .gap_1()
                                     .child(div().text_sm().child(name))
                                     .child(div().text_xs().text_color(rgb(MUTED)).child(summary)),
+                            )
+                            .when(managing, |row| {
+                                row.children(
+                                    [
+                                        ("pin", "置顶", PresetEdit::Pin),
+                                        ("rename", "改名", PresetEdit::Rename),
+                                        ("overwrite", "覆盖", PresetEdit::Overwrite),
+                                        ("delete", "删除", PresetEdit::Delete),
+                                    ]
+                                    .into_iter()
+                                    .map(
+                                        |(key, label, edit)| {
+                                            let target = id.clone();
+                                            let selector = format!("{key}-{id}");
+                                            Button::new(SharedString::from(selector.clone()))
+                                                .debug_selector(move || selector.clone())
+                                                .label(label)
+                                                .ghost()
+                                                .disabled(edit == PresetEdit::Overwrite && !dirty)
+                                                .on_click(cx.listener(
+                                                    move |view, _, window, cx| {
+                                                        view.edit_preset(
+                                                            target.clone(),
+                                                            edit,
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    },
+                                                ))
+                                        },
+                                    ),
+                                )
+                            })
+                            .child(
+                                Button::new(SharedString::from(format!("manage-{id}")))
+                                    .debug_selector(move || format!("manage-{selector}"))
+                                    .label(if managing { "收起" } else { "管理" })
+                                    .ghost()
+                                    .on_click(cx.listener(move |view, _, _, cx| {
+                                        view.managing_preset =
+                                            (!managing).then(|| manage_id.clone());
+                                        cx.notify();
+                                    })),
                             )
                             .child(
                                 Button::new(SharedString::from(format!("apply-{id}")))
@@ -3144,10 +3286,20 @@ fn display_name(item: &loadout_domain::Item) -> String {
 }
 
 /// Describe a preset's stored intent for the list.
-fn describe_preset_intent(preset: &loadout_domain::LoadoutPreset) -> String {
+fn describe_preset_intent(
+    preset: &loadout_domain::LoadoutPreset,
+    catalog: &loadout_domain::Catalog,
+) -> String {
     let slot = |intent: &SlotIntent| match intent {
         SlotIntent::Keep => "保持原值".to_string(),
-        SlotIntent::Set { item } => item.label(),
+        SlotIntent::Set { item } => match catalog.get(&item.item_key) {
+            Some(entry) if !entry.metadata.passive_tags.is_empty() => format!(
+                "{}（{}）",
+                entry.label(),
+                entry.metadata.passive_tags.join("、")
+            ),
+            _ => item.label(),
+        },
     };
     format!(
         "头部：{} · 身体：{}",

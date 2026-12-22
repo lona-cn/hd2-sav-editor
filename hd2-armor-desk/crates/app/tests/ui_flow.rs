@@ -1081,6 +1081,33 @@ fn issue_5_favorites_persist_without_equipping(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn issue_10_manage_presets_without_changing_draft(cx: &mut TestAppContext) {
+    let _env = ScratchEnv::install();
+    let (view, mut cx) = build(cx);
+    open(&view, &mut cx, "valid_baseline.bin");
+    click(&mut cx, "action-copy-body-id-to-head");
+    cx.update(|_, cx| {
+        view.read(cx).state().clone().update(cx, |state, cx| {
+            for id in ["one", "two"] {
+                let preset = hd2_armor_desk::ui::state::preset_from_draft(state, id, id).unwrap();
+                state.presets.upsert(preset).unwrap();
+            }
+            cx.notify();
+        })
+    });
+    click(&mut cx, "toolbar-presets");
+    click(&mut cx, "manage-two");
+    click(&mut cx, "pin-two");
+    assert_eq!(AppState::new().presets.presets()[0].preset_id, "two");
+    click(&mut cx, "manage-two");
+    click(&mut cx, "delete-two");
+    assert!(AppState::new().presets.get("two").is_some());
+    click(&mut cx, "confirm-preset-edit");
+    assert!(AppState::new().presets.get("two").is_none());
+    cx.update(|_, cx| assert!(view.read(cx).state().read(cx).head_item_key().is_some()));
+}
+
+#[gpui_kit::test]
 fn issue_9_recent_choices_are_unique_and_survive_restart(app: &mut TestAppContext) {
     let _env = ScratchEnv::install();
     let (view, mut cx) = build(app);

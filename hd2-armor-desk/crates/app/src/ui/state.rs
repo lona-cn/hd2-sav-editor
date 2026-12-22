@@ -545,6 +545,14 @@ impl AppState {
         }
     }
 
+    pub fn save_presets(&mut self, updated: PresetStore) -> Result<(), String> {
+        self.workspace
+            .save_presets(&updated)
+            .map_err(|e| e.to_string())?;
+        self.presets = updated;
+        Ok(())
+    }
+
     pub fn record_choice(&mut self, key: String) {
         if self.recent_keys.first() == Some(&key) {
             return;
